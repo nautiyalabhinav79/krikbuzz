@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    background-color: #17181C;
+    color: #F5F5F7;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Custom Scrollbar for sports terminal aesthetic */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #17181C;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #282832;
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #7956C7;
+  }
+}
+
+.sports-card {
+  background-color: #202126;
+  border: 1px solid #282832;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  transition: all 0.2s ease-in-out;
+}
+
+.sports-card:hover {
+  border-color: rgba(121, 86, 199, 0.3);
+}
+
+.sports-glow-cyan {
+  box-shadow: 0 0 15px rgba(18, 185, 198, 0.15);
+}
+
+.sports-glow-violet {
+  box-shadow: 0 0 15px rgba(121, 86, 199, 0.2);
+}
