@@ -12,9 +12,11 @@
 1. Create a new **Web Service** connected to `nautiyalabhinav79/krikbuzz` (branch `dev` or approved `main`).
 2. Configure:
    - **Root Directory:** `server`
-   - **Build Command:** `npm install && npm run build`
+   - **Build Command:** `npm install --include=dev && npm run build`
    - **Start Command:** `npm start`
    - **Health Check Path:** `/api/health`
+   - *Why `--include=dev` is required:* With `NODE_ENV=production` set in Render's environment, plain `npm install` omits `devDependencies` (including `typescript` and `@types/cors`, `@types/express`, `@types/jsonwebtoken`, `@types/bcrypt`, and `@types/ws`), causing `TS7016` declaration errors during `npm run build`.
+   - *Optional build optimization:* Add `MONGOMS_DISABLE_POSTINSTALL=1` to skip downloading the `mongodb-memory-server` test binary on Render.
 3. Set these **environment variables** in the host dashboard (never commit `.env`):
    - `NODE_ENV=production`
    - `PORT=4000` (or host-assigned port)
