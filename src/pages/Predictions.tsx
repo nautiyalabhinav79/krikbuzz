@@ -86,7 +86,7 @@ export const Predictions: React.FC = () => {
     activeMatch.status !== 'live' ||
     (apiConnected &&
       ((targetOver === 1 && (currLegalBalls > 0 || currInn.score > 0 || currInn.extras.total > 0)) ||
-        (currLegalBalls >= overStartLegalBalls && currLegalBalls > 0)));
+        currLegalBalls > overStartLegalBalls));
 
   const handleSelectBucket = (bucket: RunBucket) => {
     if (effectiveSubmitted || isOverLocked) return;

@@ -15,6 +15,8 @@ export const TopNav: React.FC = () => {
     logout,
     wsStatus,
     apiConnected,
+    wicketAlertsEnabled,
+    toggleWicketAlerts,
   } = useApp();
   const [showMatchDropdown, setShowMatchDropdown] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -99,8 +101,14 @@ export const TopNav: React.FC = () => {
           <span className="text-xs font-bold text-white font-mono">{userPoints.toLocaleString()} PTS</span>
         </div>
 
-        {/* Notifications */}
-        <button className="relative p-2.5 rounded-xl bg-[#202126] hover:bg-[#262830] border border-[#262830] text-[#9699A3] hover:text-[#F2F2F4] transition-colors">
+        {/* Wicket Push Notifications Toggle */}
+        <button
+          onClick={() => void toggleWicketAlerts()}
+          title={wicketAlertsEnabled ? 'Wicket alerts ON (click to disable)' : 'Enable live wicket alerts'}
+          aria-label={wicketAlertsEnabled ? 'Disable live wicket notifications' : 'Enable live wicket notifications'}
+          aria-pressed={wicketAlertsEnabled}
+          className={`relative p-2.5 rounded-xl border transition-colors ${wicketAlertsEnabled ? 'bg-[#7057B8]/25 border-[#7057B8] text-[#00B8C7]' : 'bg-[#202126] hover:bg-[#262830] border-[#262830] text-[#9699A3] hover:text-[#F2F2F4]'}`}
+        >
           <Bell className="w-4 h-4" />
           {notificationsCount > 0 && (
             <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#E72B83] text-[9px] font-bold text-white flex items-center justify-center animate-pulse">

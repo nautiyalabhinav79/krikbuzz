@@ -9,7 +9,7 @@ export interface ICommentary extends Document {
   ballId: mongoose.Types.ObjectId;
   seq: number;
   text: string;
-  source: 'gemini' | 'template';
+  source: 'groq' | 'gemini' | 'template';
   modelName?: string;
   status: CommentaryStatus;
   attempts: number;
@@ -26,7 +26,7 @@ const commentarySchema = new Schema<ICommentary>(
     ballId: { type: Schema.Types.ObjectId, ref: 'Ball', required: true, unique: true },
     seq: { type: Number, required: true, min: 1 },
     text: { type: String, required: true, trim: true },
-    source: { type: String, enum: ['gemini', 'template'], default: 'template', required: true },
+    source: { type: String, enum: ['groq', 'gemini', 'template'], default: 'template', required: true },
     modelName: { type: String },
     status: {
       type: String,

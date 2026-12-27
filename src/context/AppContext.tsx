@@ -60,6 +60,30 @@ interface AppContextType {
   deleteChatOnServer: (messageId: string) => Promise<void>;
   simulatorRunning: boolean;
   setSimulatorRunning: React.Dispatch<React.SetStateAction<boolean>>;
+  wicketAlertsEnabled: boolean;
+  toggleWicketAlerts: () => Promise<void>;
+}
+
+const OFFLINE_MATCHES_KEY = 'krikbuzz_cached_matches_v1';
+const WICKET_ALERTS_KEY = 'krikbuzz_wicket_alerts';
+
+function loadCachedMatches(): Match[] {
+  try {
+    const raw = window.localStorage.getItem(OFFLINE_MATCHES_KEY);
+    if (!raw) return INITIAL_MATCHES;
+    const parsed = JSON.parse(raw) as Match[];
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_MATCHES;
+  } catch {
+    return INITIAL_MATCHES;
+  }
+}
+
+function saveCachedMatches(list: Match[]): void {
+  try {
+    window.localStorage.setItem(OFFLINE_MATCHES_KEY, JSON.stringify(list.slice(0, 10)));
+  } catch {
+    // ignore quota errors
+  }
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -69,8 +93,17 @@ function getMatchKey(m: Match): string {
 }
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [matches, setMatches] = useState<Match[]>(INITIAL_MATCHES);
+  const [matches, setMatches] = useState<Match[]>(() => loadCachedMatches());
   const [activeMatchId, setActiveMatchIdState] = useState<string>('match-1');
+  const [wicketAlertsEnabled, setWicketAlertsEnabled] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(WICKET_ALERTS_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const wicketAlertsRef = useRef<boolean>(wicketAlertsEnabled);
+  wicketAlertsRef.current = wicketAlertsEnabled;
   const [predictions, setPredictions] = useState<Prediction[]>(INITIAL_PREDICTIONS);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(INITIAL_CHAT);
   const [userPoints, setUserPoints] = useState<number>(3100);
@@ -100,6 +133,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const setActiveMatchId = useCallback((id: string) => {
     setActiveMatchIdState(id);
   }, []);
+
+  // Persist latest match snapshot for offline PWA scorecard
+  useEffect(() => {
+    saveCachedMatches(matches);
+  }, [matches]);
+
+  const toggleWicketAlerts = useCallback(async () => {
+    if (wicketAlertsEnabled) {
+      setWicketAlertsEnabled(false);
+      try { window.localStorage.setItem(WICKET_ALERTS_KEY, 'false'); } catch {}
+      return;
+    }
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      let perm = Notification.permission;
+      if (perm === 'default') {
+        perm = await Notification.requestPermission();
+      }
+      if (perm !== 'granted') {
+        return;
+      }
+    }
+    setWicketAlertsEnabled(true);
+    setNotificationsCount(0);
+    try { window.localStorage.setItem(WICKET_ALERTS_KEY, 'true'); } catch {}
+  }, [wicketAlertsEnabled]);
 
   const openAuthModal = useCallback(() => setAuthModalOpen(true), []);
   const closeAuthModal = useCallback(() => setAuthModalOpen(false), []);
@@ -293,7 +351,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 m.id === incomingMatch.id || m.slug === incomingMatch.slug ? incomingMatch : m,
               ),
             );
-          } else if (msg.delivery && typeof msg.delivery === 'object') {
+          }
+
+          // Bonus: Wicket browser push notification for LIVE (non-replay) wickets
+          const d = msg.delivery as { isWicket?: boolean; batter?: string; bowler?: string; commentary?: string } | undefined;
+          if (msg.replay === false && d?.isWicket) {
+            setNotificationsCount((c) => c + 1);
+            if (
+              wicketAlertsRef.current &&
+              typeof window !== 'undefined' &&
+              'Notification' in window &&
+              Notification.permission === 'granted'
+            ) {
+              try {
+                new Notification(`WICKET! ${d.bowler ?? ''} removes ${d.batter ?? 'batter'}`, {
+                  body: d.commentary ?? 'A wicket just fell in the live match!',
+                  icon: '/icon.svg',
+                  tag: `wicket-${seq}`,
+                });
+              } catch {
+                // ignore notification errors on restricted browsers
+              }
+            }
+          }
+
+          if (!(msg.match && typeof msg.match === 'object') && msg.delivery && typeof msg.delivery === 'object') {
             const mapped = mapDeliveryToBallEvent(
               msg.delivery as Parameters<typeof mapDeliveryToBallEvent>[0],
             );
@@ -319,7 +401,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (type === 'commentary') {
           const seq = Number(msg.seq ?? 0);
           const text = String(msg.text ?? '');
-          const source = (msg.source as 'gemini' | 'template') ?? 'gemini';
+          const source = (msg.source as 'groq' | 'gemini' | 'template') ?? 'groq';
           setMatches((prev) =>
             prev.map((m) => {
               if (m.slug !== activeMatchKey && m.id !== activeMatchKey) return m;
@@ -357,6 +439,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         if (type === 'chat_deleted' && typeof msg.messageId === 'string') {
           setChatMessages((prev) => prev.filter((c) => c.id !== msg.messageId));
+          return;
+        }
+
+        if (type === 'innings_summary' && Array.isArray(msg.highlights)) {
+          const innNum = Number(msg.innings) === 2 ? 'innings2' : 'innings1';
+          const highlights = msg.highlights.map(String);
+          setMatches((prev) =>
+            prev.map((m) =>
+              m.slug !== activeMatchKey && m.id !== activeMatchKey
+                ? m
+                : {
+                    ...m,
+                    inningsSummaries: {
+                      ...(m.inningsSummaries ?? {}),
+                      [innNum]: highlights,
+                    },
+                  },
+            ),
+          );
           return;
         }
 
@@ -637,6 +738,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteChatOnServer,
         simulatorRunning,
         setSimulatorRunning,
+        wicketAlertsEnabled,
+        toggleWicketAlerts,
       }}
     >
       {children}

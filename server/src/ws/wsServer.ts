@@ -19,7 +19,8 @@ export interface BallBroadcastPayload {
 
 export type ServerWsEvent =
   | BallBroadcastPayload
-  | { type: 'commentary'; matchId: string; matchSlug: string; seq: number; text: string; source: 'gemini' | 'template' }
+  | { type: 'commentary'; matchId: string; matchSlug: string; seq: number; text: string; source: 'groq' | 'gemini' | 'template' }
+  | { type: 'innings_summary'; matchId: string; matchSlug: string; innings: 1 | 2; highlights: string[]; source: 'groq' | 'fallback' }
   | { type: 'chat'; matchId: string; matchSlug: string; message: Record<string, unknown> }
   | { type: 'chat_deleted'; matchId: string; matchSlug: string; messageId: string }
   | { type: 'prediction_settled'; matchId: string; matchSlug: string; innings: number; over: number; actualRuns: number; actualBucket: string; settledCount: number }

@@ -115,6 +115,10 @@ export interface IMatch extends Document {
   winProbability: IWinProbability;
   summary: string;
   aiInsight: string;
+  inningsSummaries?: {
+    innings1?: string[];
+    innings2?: string[];
+  };
   manOfTheMatch?: string;
   createdBy?: mongoose.Types.ObjectId;
   startedAt?: Date;
@@ -269,6 +273,10 @@ const matchSchema = new Schema<IMatch>(
     },
     summary: { type: String, required: true, trim: true },
     aiInsight: { type: String, default: '', trim: true },
+    inningsSummaries: {
+      innings1: { type: [String], default: undefined },
+      innings2: { type: [String], default: undefined },
+    },
     manOfTheMatch: { type: String },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
     startedAt: { type: Date },
@@ -337,6 +345,18 @@ export function toMatchDTO(match: IMatch) {
     winProbability: match.winProbability,
     summary: match.summary,
     aiInsight: match.aiInsight,
+    ...(match.inningsSummaries?.innings1?.length || match.inningsSummaries?.innings2?.length
+      ? {
+          inningsSummaries: {
+            ...(match.inningsSummaries.innings1?.length
+              ? { innings1: match.inningsSummaries.innings1 }
+              : {}),
+            ...(match.inningsSummaries.innings2?.length
+              ? { innings2: match.inningsSummaries.innings2 }
+              : {}),
+          },
+        }
+      : {}),
     ...(match.manOfTheMatch ? { manOfTheMatch: match.manOfTheMatch } : {}),
     updatedAt: match.updatedAt.toISOString(),
   };

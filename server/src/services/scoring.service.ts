@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { enqueueBallCommentary } from '../ai/commentary.service.js';
+import { enqueueInningsSummary } from '../ai/inningsSummary.service.js';
 import { Ball, type BallDTO, type ExtrasType, toBallDTO } from '../models/Ball.js';
 import { Commentary } from '../models/Commentary.js';
 import { Match, type MatchStatus, toMatchDTO } from '../models/Match.js';
@@ -313,7 +314,10 @@ export async function recordDelivery(
       });
     }
 
-    // 8. Enqueue asynchronous Gemini commentary (NEVER blocks scoring/WS)
+    const prevBatterStat = activeInn.batters.find((b) => b.name === input.batter);
+    const newBatterStat = applied.updatedInnings.batters.find((b) => b.name === input.batter);
+
+    // 8. Enqueue asynchronous Groq commentary (meaningful events / interval only; NEVER blocks scoring/WS)
     enqueueBallCommentary(ballDoc, {
       matchTitle: updatedMatch.title,
       battingTeam: applied.updatedInnings.teamName,
@@ -323,7 +327,24 @@ export async function recordDelivery(
       oversDisplay: legalBallsToOversDisplay(applied.updatedInnings.legalBalls),
       target: applied.updatedInnings.target,
       requiredRunRate: applied.updatedInnings.requiredRunRate,
+      previousScore: activeInn.score,
+      previousBatterRuns: prevBatterStat?.runs ?? 0,
+      newBatterRuns: newBatterStat?.runs ?? 0,
+      inningsCompleted: applied.inningsCompleted,
+      matchCompleted,
+      overCompleted: applied.overCompleted,
     });
+
+    // 9. G2: Generate 3-highlight AI innings summary asynchronously when innings ends
+    if (applied.inningsCompleted) {
+      enqueueInningsSummary({
+        matchId: updatedMatch._id.toString(),
+        matchSlug: updatedMatch.slug,
+        matchTitle: updatedMatch.title,
+        inningsNum: activeInningsNum,
+        innings: applied.updatedInnings,
+      });
+    }
 
     return {
       delivery: ballDTO,

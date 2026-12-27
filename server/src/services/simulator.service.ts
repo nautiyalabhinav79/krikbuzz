@@ -150,6 +150,7 @@ export async function resetMatchScorecardPreservingSeq(idOrSlug: string) {
     match._id,
     {
       $inc: { demoCycle: 1 },
+      $unset: { inningsSummaries: '' },
       $set: {
         status: 'live',
         currentInnings: 1,

@@ -38,19 +38,19 @@ export async function submitPrediction(
     );
   }
 
-  // Over N (1-indexed) starts once legalBalls >= (N - 1) * 6 + 1,
-  // and locks as soon as the over starts (legalBalls >= (N - 1) * 6 when the match is live and in that innings).
+  // Over N (1-indexed) starts once the first ball of Over N is bowled:
+  // legalBalls > (N - 1) * 6 (so between overs at legalBalls === 6, Over 1 is locked and Over 2 is still OPEN).
   if (input.innings === match.currentInnings && match.status === 'live') {
     const activeInn = input.innings === 1 ? match.innings1 : match.innings2;
     const overStartLegalBalls = (input.over - 1) * 6;
-    if (activeInn.legalBalls >= overStartLegalBalls && activeInn.legalBalls > 0) {
+    if (activeInn.legalBalls > overStartLegalBalls) {
       throw new AppError(
         409,
         'OVER_LOCKED',
         `Predictions for over #${input.over} are locked because the over has already started`,
       );
     }
-    // Also lock over #1 once even 1 legal/illegal delivery exists in that innings
+    // Also lock over #1 once any illegal delivery has scored in that innings
     if (input.over === 1 && (activeInn.legalBalls > 0 || activeInn.score > 0 || activeInn.extras.total > 0)) {
       throw new AppError(
         409,
