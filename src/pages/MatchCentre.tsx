@@ -1,15 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { Activity, Shield, Users, Clock, Award, CheckCircle2, ChevronRight, Layers, Target } from 'lucide-react';
 
 export const MatchCentre: React.FC = () => {
-  const { activeMatch } = useApp();
+  const { activeMatch, wsStatus, lastSeq, apiConnected } = useApp();
   const [selectedInnings, setSelectedInnings] = useState<1 | 2>(activeMatch.currentInnings);
 
-  const inn = selectedInnings === 1 ? activeMatch.innings1 : activeMatch.innings2;
+  useEffect(() => {
+    setSelectedInnings(activeMatch.currentInnings);
+  }, [activeMatch.id, activeMatch.currentInnings]);
 
-  // Sum of batter runs
-  const totalBatterRuns = inn.batters.reduce((acc, b) => acc + (b.runs || 0), 0);
+  const inn = selectedInnings === 1 ? activeMatch.innings1 : activeMatch.innings2;
 
   return (
     <div className="p-6 space-y-6 overflow-y-auto max-w-full">
@@ -22,6 +23,11 @@ export const MatchCentre: React.FC = () => {
                 {activeMatch.status.toUpperCase()}
               </span>
               <span className="text-xs text-[#9699A3]">• {activeMatch.series}</span>
+              {apiConnected && (
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#17181D] text-[#00B8C7] border border-[#262830]">
+                  WS: {wsStatus.toUpperCase()} • seq #{lastSeq}
+                </span>
+              )}
             </div>
             <h1 className="text-xl font-black text-white">{activeMatch.title}</h1>
             <p className="text-xs text-[#9699A3] mt-1">{activeMatch.venue}</p>
@@ -177,7 +183,7 @@ export const MatchCentre: React.FC = () => {
                   <div>
                     <span className="font-bold text-white">{p.batter1} & {p.batter2}</span>
                     <div className="text-[10px]">
-                      {idx === inn.partnerships.length - 1 && inn.wickets < 10 ? (
+                      {selectedInnings === activeMatch.currentInnings && idx === inn.partnerships.length - 1 && inn.wickets < 10 ? (
                         <span className="text-emerald-400 font-semibold">Current Partnership (Unbeaten)</span>
                       ) : (
                         <span className="text-[#9699A3]">Wicket #{p.wicket}</span>
@@ -208,7 +214,19 @@ export const MatchCentre: React.FC = () => {
               </div>
               <div className="flex-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white">{b.bowler} to {b.batter}</span>
+                  <div className="flex items-center space-x-2">
+                    <span className="text-xs font-bold text-white">{b.bowler} to {b.batter}</span>
+                    {b.seq !== undefined && (
+                      <span className="text-[9px] font-mono text-[#9699A3] bg-[#17181D] px-1.5 py-0.5 rounded">
+                        #{b.seq}
+                      </span>
+                    )}
+                    {b.commentarySource === 'gemini' && (
+                      <span className="text-[9px] font-bold text-[#00B8C7] bg-[#00B8C7]/15 border border-[#00B8C7]/30 px-1.5 py-0.5 rounded uppercase">
+                        Gemini AI
+                      </span>
+                    )}
+                  </div>
                   <span className="text-[10px] text-[#9699A3] font-mono font-bold px-2 py-0.5 rounded bg-[#17181D]">
                     {b.runs} {b.runs === 1 ? 'run' : 'runs'}
                   </span>

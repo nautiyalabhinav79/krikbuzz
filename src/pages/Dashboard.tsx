@@ -17,9 +17,10 @@ import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianG
 import { useNavigate } from 'react-router-dom';
 
 export const Dashboard: React.FC = () => {
-  const { activeMatch, activeMatchId, matches, setActiveMatchId } = useApp();
+  const { activeMatch, activeMatchId, matches, setActiveMatchId, apiError } = useApp();
   const navigate = useNavigate();
   const currInn = activeMatch.currentInnings === 1 ? activeMatch.innings1 : activeMatch.innings2;
+  const activePartnership = currInn.partnerships[currInn.partnerships.length - 1];
 
   // Transform overHistory for Recharts
   const chartData = currInn.overHistory.length > 0 ? currInn.overHistory : [
@@ -37,6 +38,11 @@ export const Dashboard: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 overflow-y-auto max-w-full">
+      {apiError && (
+        <div className="bg-amber-500/15 border border-amber-500/30 rounded-xl px-4 py-2.5 text-xs text-amber-300 font-medium">
+          {apiError}
+        </div>
+      )}
       {/* Top Banner / Hero Card */}
       <div className="bg-gradient-to-r from-[#202126] via-[#262830] to-[#202126] border border-[#262830] rounded-2xl p-6 shadow-2xl relative overflow-hidden">
         <div className="absolute right-0 top-0 w-96 h-full bg-gradient-to-l from-[#7057B8]/20 to-transparent pointer-events-none" />
@@ -110,10 +116,10 @@ export const Dashboard: React.FC = () => {
             <Flame className="w-5 h-5 text-[#E72B83]" />
           </div>
           <div className="text-2xl font-black text-white font-mono">
-            74 <span className="text-xs text-[#9699A3] font-normal">runs (42 balls)</span>
+            {activePartnership ? activePartnership.runs : 0} <span className="text-xs text-[#9699A3] font-normal">runs ({activePartnership ? activePartnership.balls : 0} balls)</span>
           </div>
           <div className="text-xs text-[#9699A3] mt-2">
-            Head & Smith at crease
+            {activePartnership ? `${activePartnership.batter1} & ${activePartnership.batter2}` : 'Awaiting first ball'}
           </div>
         </div>
 

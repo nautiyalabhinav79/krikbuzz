@@ -1,0 +1,57 @@
+# Krikbuzz Live — Production Deployment Guide
+
+## Architecture
+- **Frontend (Static SPA):** Vercel (root directory `.`, build `npm run build`, output `dist/`)
+- **Backend (Express + Native `ws`):** Render / Railway / Fly.io (root directory `server/`, persistent WebSocket support required)
+- **Database:** MongoDB Atlas (M0+ replica set)
+- **AI:** Google Gemini API (strictly backend-only via `GEMINI_API_KEY`)
+
+---
+
+## 1. Backend Deployment (Render / Railway)
+1. Create a new **Web Service** connected to `nautiyalabhinav79/krikbuzz` (branch `dev` or approved `main`).
+2. Configure:
+   - **Root Directory:** `server`
+   - **Build Command:** `npm install && npm run build`
+   - **Start Command:** `npm start`
+   - **Health Check Path:** `/api/health`
+3. Set these **environment variables** in the host dashboard (never commit `.env`):
+   - `NODE_ENV=production`
+   - `PORT=4000` (or host-assigned port)
+   - `MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/krikbuzz?retryWrites=true&w=majority`
+   - `JWT_SECRET=<random 64-char hex string>`
+   - `JWT_EXPIRES_IN=1h`
+   - `BCRYPT_ROUNDS=12`
+   - `CORS_ORIGINS=https://<your-vercel-app>.vercel.app`
+   - `SIMULATOR_INTERVAL_MS=2500`
+   - `SIMULATOR_AUTO_START=true`
+   - `GEMINI_API_KEY=<your Google AI Studio key>`
+   - `GEMINI_MODEL=gemini-2.5-flash`
+4. Verify after deploy:
+   - `GET https://<backend-host>/api/health` returns `200` with `database: "connected"`.
+   - `GET https://<backend-host>/api/matches` includes slug `demo`.
+   - `wss://<backend-host>/ws?matchId=demo&since=0` upgrades successfully and sends `connected` + `replay_complete`.
+
+*(Optional seed command against Atlas from local machine after setting `server/.env`: `npm --prefix server run seed:matches` and `npm --prefix server run seed:admin`.)*
+
+---
+
+## 2. Frontend Deployment (Vercel)
+1. Import `nautiyalabhinav79/krikbuzz` in Vercel.
+2. Configure:
+   - **Framework Preset:** Vite
+   - **Root Directory:** `.`
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+3. Set environment variables in Vercel:
+   - `VITE_API_BASE_URL=https://<backend-host>`
+   - `VITE_WS_BASE_URL=wss://<backend-host>`
+4. **Security check:** Never add `GEMINI_API_KEY`, `JWT_SECRET`, or `MONGODB_URI` to Vercel.
+5. [vercel.json](./vercel.json) provides SPA fallback routing so direct loads on `/match-centre`, `/predictions`, `/leaderboard`, `/chat`, `/ask-ai`, and `/admin` return `index.html`.
+
+---
+
+## 3. CORS & HTTPS/WSS Verification
+- Set backend `CORS_ORIGINS` to the exact Vercel production URL (no trailing slash).
+- Confirm frontend uses `https://` for REST and `wss://` for WebSockets (mixed `http`/`ws` content is blocked by browsers on HTTPS pages).
+- Test from a second device/network (phone on mobile data) before submission.
