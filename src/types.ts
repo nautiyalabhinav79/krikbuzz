@@ -18,6 +18,7 @@ export interface Player {
 
 export interface BallEvent {
   id?: string;
+  demoCycle?: number;
   seq?: number;
   innings?: 1 | 2;
   overNumber: number;
@@ -70,6 +71,7 @@ export interface Innings {
   score: number;
   wickets: number;
   overs: number;
+  legalBalls?: number;
   target?: number;
   runRate: number;
   requiredRunRate?: number;
@@ -146,6 +148,7 @@ export interface ApiPrediction {
   userName: string;
   matchId: string;
   matchSlug: string;
+  demoCycle?: number;
   innings: 1 | 2;
   over: number;
   bucket: RunBucket;

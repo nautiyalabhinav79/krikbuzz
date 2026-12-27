@@ -67,8 +67,8 @@ export const AdminDashboard: React.FC = () => {
   const isAdmin = !apiConnected || user?.role === 'admin';
 
   return (
-    <div className="p-6 space-y-6 overflow-y-auto max-w-full">
-      <div className="bg-[#202126] border border-[#262830] rounded-2xl p-6 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="p-4 sm:p-6 space-y-5 sm:space-y-6 max-w-full min-w-0">
+      <div className="bg-[#202126] border border-[#262830] rounded-2xl p-4 sm:p-6 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2 mb-1">
             <ShieldAlert className="w-5 h-5 text-[#E72B83]" />
@@ -130,31 +130,31 @@ export const AdminDashboard: React.FC = () => {
       )}
 
       {successNotice && (
-        <div className="bg-emerald-500/20 border border-emerald-500/40 rounded-xl p-4 text-xs font-bold text-emerald-400 flex items-center space-x-2">
-          <CheckCircle2 className="w-4 h-4" />
+        <div role="status" className="bg-emerald-500/20 border border-emerald-500/40 rounded-xl p-4 text-xs font-bold text-emerald-400 flex items-center space-x-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{successNotice}</span>
         </div>
       )}
 
       {errorNotice && (
-        <div className="bg-[#E72B83]/20 border border-[#E72B83]/40 rounded-xl p-4 text-xs font-bold text-[#E72B83] flex items-center space-x-2">
-          <AlertTriangle className="w-4 h-4" />
+        <div role="alert" className="bg-[#E72B83]/20 border border-[#E72B83]/40 rounded-xl p-4 text-xs font-bold text-[#E72B83] flex items-center space-x-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{errorNotice}</span>
         </div>
       )}
 
       {/* Simulator Controls Grid */}
       <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 ${!isAdmin ? 'opacity-50 pointer-events-none select-none' : ''}`}>
-        <div className="bg-[#202126] border border-[#262830] rounded-2xl p-6 shadow-xl space-y-4">
+        <div className="bg-[#202126] border border-[#262830] rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-white uppercase tracking-wider">Ball-by-Ball Live Simulator</h3>
-            <Radio className={`w-4 h-4 ${simulatorRunning ? 'text-emerald-400 animate-pulse' : 'text-[#00B8C7]'}`} />
+            <Radio className={`w-4 h-4 ${simulatorRunning ? 'text-emerald-400 animate-pulse' : 'text-[#00B8C7]'}`} aria-hidden="true" />
           </div>
           <p className="text-xs text-[#9699A3]">
             Trigger persisted score updates and commentary events for <span className="text-white font-semibold">{activeMatch.team1.shortName} vs {activeMatch.team2.shortName}</span>.
           </p>
 
-          <div className="grid grid-cols-3 gap-3 pt-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-2">
             <button onClick={() => simulateNextBall(0, false, false)} className="bg-[#262830] hover:bg-[#7057B8]/20 border border-[#262830] hover:border-[#7057B8] p-3 rounded-xl font-bold text-xs text-white transition-all">Dot Ball (0)</button>
             <button onClick={() => simulateNextBall(1, false, false)} className="bg-[#262830] hover:bg-[#7057B8]/20 border border-[#262830] hover:border-[#7057B8] p-3 rounded-xl font-bold text-xs text-white transition-all">Single (1)</button>
             <button onClick={() => simulateNextBall(2, false, false)} className="bg-[#262830] hover:bg-[#7057B8]/20 border border-[#262830] hover:border-[#7057B8] p-3 rounded-xl font-bold text-xs text-white transition-all">Double (2)</button>
@@ -166,28 +166,33 @@ export const AdminDashboard: React.FC = () => {
             <button onClick={() => simulateNextBall(0, false, false, 'leg_bye', 1)} className="bg-[#17181D] hover:bg-[#262830] border border-[#262830] p-2.5 rounded-xl font-bold text-[11px] text-[#9699A3] transition-all">Leg Bye</button>
           </div>
 
-          <div className="pt-4 border-t border-[#262830] flex justify-between items-center">
+          <div className="pt-4 border-t border-[#262830] flex flex-wrap justify-between items-center gap-3">
             <span className="text-xs text-[#9699A3]">Reset Match Scoreboard (preserves seq):</span>
             <button
+              type="button"
               onClick={resetMatch}
               className="bg-[#262830] hover:bg-[#E72B83]/20 text-[#E72B83] border border-[#262830] px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Reset State</span>
             </button>
           </div>
         </div>
 
         {/* Broadcast System Announcement */}
-        <div className="bg-[#202126] border border-[#262830] rounded-2xl p-6 shadow-xl space-y-4">
+        <div className="bg-[#202126] border border-[#262830] rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-white uppercase tracking-wider">Broadcast System Announcement</h3>
-            <Send className="w-4 h-4 text-[#7057B8]" />
+            <Send className="w-4 h-4 text-[#7057B8]" aria-hidden="true" />
           </div>
           <p className="text-xs text-[#9699A3]">Send priority notification messages directly to the live fan chat stream.</p>
 
           <form onSubmit={(e) => void handleBroadcast(e)} className="space-y-4">
+            <label htmlFor="admin-broadcast-text" className="sr-only">
+              Official announcement text
+            </label>
             <textarea
+              id="admin-broadcast-text"
               value={broadcastText}
               onChange={(e) => setBroadcastText(e.target.value)}
               placeholder="Enter official tournament announcement or weather update..."

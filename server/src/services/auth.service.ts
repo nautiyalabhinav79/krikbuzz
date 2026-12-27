@@ -48,12 +48,26 @@ export async function signupUser(input: SignupInput): Promise<AuthResult> {
   };
 }
 
+// Cached valid dummy bcrypt hashes keyed by cost factor so unknown-email logins
+// run comparable bcrypt work without slowing down lower-cost test environments.
+const dummyHashesByRounds = new Map<number, string>();
+
+async function getDummyBcryptHash(rounds: number): Promise<string> {
+  const existing = dummyHashesByRounds.get(rounds);
+  if (existing) return existing;
+  const generated = await bcrypt.hash('krikbuzz-dummy-timing-guard-not-a-real-password', rounds);
+  dummyHashesByRounds.set(rounds, generated);
+  return generated;
+}
+
 export async function loginUser(input: LoginInput): Promise<AuthResult> {
   const normalizedEmail = input.email.trim().toLowerCase();
 
   const user = await User.findOne({ email: normalizedEmail }).select('+passwordHash');
   if (!user) {
-    // Perform a dummy compare or return generic error to avoid user enumeration
+    // Run a dummy compare with the configured bcrypt cost to reduce timing differences
+    const dummyHash = await getDummyBcryptHash(getEnv().BCRYPT_ROUNDS);
+    await bcrypt.compare(input.password, dummyHash);
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
   }
 

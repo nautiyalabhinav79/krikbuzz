@@ -16,7 +16,7 @@ const envSchema = z.object({
     .transform((val) =>
       val
         .split(',')
-        .map((origin) => origin.trim())
+        .map((origin) => origin.trim().replace(/\/+$/, ''))
         .filter(Boolean),
     ),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(15 * 60 * 1000),
@@ -30,6 +30,8 @@ const envSchema = z.object({
   GROQ_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(8000),
   GROQ_MAX_RPM: z.coerce.number().int().min(1).max(60).default(10),
   GROQ_COMMENTARY_INTERVAL_BALLS: z.coerce.number().int().min(1).max(120).default(12),
+  GROQ_COMMENTARY_BATCH_SIZE: z.coerce.number().int().min(1).max(10).default(4),
+  GROQ_COMMENTARY_BATCH_FLUSH_MS: z.coerce.number().int().min(200).max(30000).default(10000),
   GROQ_ASK_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(60).default(6),
   GROQ_QUOTA_COOLDOWN_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
 

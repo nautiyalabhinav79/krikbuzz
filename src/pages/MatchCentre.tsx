@@ -17,12 +17,12 @@ export const MatchCentre: React.FC = () => {
       : activeMatch.inningsSummaries?.innings2;
 
   return (
-    <div className="p-6 space-y-6 overflow-y-auto max-w-full">
+    <div className="p-4 sm:p-6 space-y-5 sm:space-y-6 max-w-full min-w-0">
       {/* Match Header Info */}
-      <div className="bg-[#202126] border border-[#262830] rounded-2xl p-6 shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-          <div>
-            <div className="flex items-center space-x-2 mb-1">
+      <div className="bg-[#202126] border border-[#262830] rounded-2xl p-4 sm:p-6 shadow-xl">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5 sm:mb-6">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
               <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">
                 {activeMatch.status.toUpperCase()}
               </span>
@@ -33,21 +33,27 @@ export const MatchCentre: React.FC = () => {
                 </span>
               )}
             </div>
-            <h1 className="text-xl font-black text-white">{activeMatch.title}</h1>
+            <h1 className="text-lg sm:text-xl font-black text-white">{activeMatch.title}</h1>
             <p className="text-xs text-[#9699A3] mt-1">{activeMatch.venue}</p>
           </div>
 
           {/* Innings Tabs */}
-          <div className="flex items-center bg-[#17181D] p-1 rounded-xl border border-[#262830]">
+          <div role="tablist" aria-label="Select innings" className="flex flex-wrap items-center bg-[#17181D] p-1 rounded-xl border border-[#262830] self-start md:self-auto">
             <button
+              type="button"
+              role="tab"
+              aria-selected={selectedInnings === 1}
               onClick={() => setSelectedInnings(1)}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${selectedInnings === 1 ? 'bg-[#7057B8] text-white shadow' : 'text-[#9699A3] hover:text-white'}`}
+              className={`px-3 sm:px-4 py-2 rounded-lg text-xs font-bold transition-all ${selectedInnings === 1 ? 'bg-[#7057B8] text-white shadow' : 'text-[#9699A3] hover:text-white'}`}
             >
               {activeMatch.team1.name} (1st Inn)
             </button>
             <button
+              type="button"
+              role="tab"
+              aria-selected={selectedInnings === 2}
               onClick={() => setSelectedInnings(2)}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${selectedInnings === 2 ? 'bg-[#7057B8] text-white shadow' : 'text-[#9699A3] hover:text-white'}`}
+              className={`px-3 sm:px-4 py-2 rounded-lg text-xs font-bold transition-all ${selectedInnings === 2 ? 'bg-[#7057B8] text-white shadow' : 'text-[#9699A3] hover:text-white'}`}
             >
               {activeMatch.team2.name} (2nd Inn)
             </button>
@@ -55,18 +61,18 @@ export const MatchCentre: React.FC = () => {
         </div>
 
         {/* Score Summary Box */}
-        <div className="bg-[#262830] rounded-xl p-5 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center space-x-4">
-            <div className="text-3xl">{selectedInnings === 1 ? activeMatch.team1.flag : activeMatch.team2.flag}</div>
+        <div className="bg-[#262830] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center space-x-3 sm:space-x-4">
+            <div className="text-2xl sm:text-3xl" aria-hidden="true">{selectedInnings === 1 ? activeMatch.team1.flag : activeMatch.team2.flag}</div>
             <div>
               <div className="text-sm font-bold text-white">{inn.teamName}</div>
-              <div className="text-2xl font-mono font-black text-[#00B8C7]">
+              <div className="text-xl sm:text-2xl font-mono font-black text-[#00B8C7]">
                 {inn.score}/{inn.wickets} <span className="text-xs text-[#9699A3] font-normal">({inn.overs} Overs)</span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center space-x-6 text-xs text-[#9699A3]">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-[#9699A3]">
             <div>Run Rate: <span className="text-white font-bold font-mono">{inn.runRate} RPO</span></div>
             {inn.target && <div>Target: <span className="text-white font-bold font-mono">{inn.target}</span></div>}
             {inn.requiredRunRate && <div>Req RR: <span className="text-[#E72B83] font-bold font-mono">{inn.requiredRunRate} RPO</span></div>}
@@ -92,23 +98,30 @@ export const MatchCentre: React.FC = () => {
       )}
 
       {/* Batting Scorecard Table with Extras & Total */}
-      <div className="bg-[#202126] border border-[#262830] rounded-2xl p-6 shadow-xl">
+      <div className="bg-[#202126] border border-[#262830] rounded-2xl p-4 sm:p-6 shadow-xl">
         <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Batting Scorecard</h3>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[460px] text-left text-xs">
+            <caption className="sr-only">{inn.teamName} batting scorecard</caption>
             <thead>
               <tr className="border-b border-[#262830] text-[#9699A3]">
-                <th className="pb-3 font-semibold">BATTER</th>
-                <th className="pb-3 font-semibold">STATUS</th>
-                <th className="pb-3 font-semibold text-right">R</th>
-                <th className="pb-3 font-semibold text-right">B</th>
-                <th className="pb-3 font-semibold text-right">4s</th>
-                <th className="pb-3 font-semibold text-right">6s</th>
-                <th className="pb-3 font-semibold text-right">SR</th>
+                <th scope="col" className="pb-3 font-semibold">BATTER</th>
+                <th scope="col" className="pb-3 font-semibold">STATUS</th>
+                <th scope="col" className="pb-3 font-semibold text-right">R</th>
+                <th scope="col" className="pb-3 font-semibold text-right">B</th>
+                <th scope="col" className="pb-3 font-semibold text-right">4s</th>
+                <th scope="col" className="pb-3 font-semibold text-right">6s</th>
+                <th scope="col" className="pb-3 font-semibold text-right">SR</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#262830]">
-              {inn.batters.map((b) => (
+              {inn.batters.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-6 text-center text-[#9699A3] italic">
+                    No batters recorded yet in this innings.
+                  </td>
+                </tr>
+              ) : inn.batters.map((b) => (
                 <tr key={b.id} className="hover:bg-[#262830]/50 transition-colors">
                   <td className="py-3 font-bold text-white">{b.name}</td>
                   <td className="py-3 text-[#9699A3]">{b.isOut ? b.outDescription : <span className="text-emerald-400 font-semibold">Not out</span>}</td>
@@ -138,22 +151,29 @@ export const MatchCentre: React.FC = () => {
       </div>
 
       {/* Bowling Scorecard Table */}
-      <div className="bg-[#202126] border border-[#262830] rounded-2xl p-6 shadow-xl">
+      <div className="bg-[#202126] border border-[#262830] rounded-2xl p-4 sm:p-6 shadow-xl">
         <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Bowling Analysis</h3>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[400px] text-left text-xs">
+            <caption className="sr-only">Bowling analysis for {inn.teamName} innings</caption>
             <thead>
               <tr className="border-b border-[#262830] text-[#9699A3]">
-                <th className="pb-3 font-semibold">BOWLER</th>
-                <th className="pb-3 font-semibold text-right">O</th>
-                <th className="pb-3 font-semibold text-right">M</th>
-                <th className="pb-3 font-semibold text-right">R</th>
-                <th className="pb-3 font-semibold text-right">W</th>
-                <th className="pb-3 font-semibold text-right">ECON</th>
+                <th scope="col" className="pb-3 font-semibold">BOWLER</th>
+                <th scope="col" className="pb-3 font-semibold text-right">O</th>
+                <th scope="col" className="pb-3 font-semibold text-right">M</th>
+                <th scope="col" className="pb-3 font-semibold text-right">R</th>
+                <th scope="col" className="pb-3 font-semibold text-right">W</th>
+                <th scope="col" className="pb-3 font-semibold text-right">ECON</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#262830]">
-              {inn.bowlers.map((bw) => (
+              {inn.bowlers.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-6 text-center text-[#9699A3] italic">
+                    No bowling figures recorded yet in this innings.
+                  </td>
+                </tr>
+              ) : inn.bowlers.map((bw) => (
                 <tr key={bw.id} className="hover:bg-[#262830]/50 transition-colors">
                   <td className="py-3 font-bold text-white">{bw.name}</td>
                   <td className="py-3 text-right font-mono text-[#9699A3]">{bw.overs}</td>
@@ -242,11 +262,18 @@ export const MatchCentre: React.FC = () => {
                         #{b.seq}
                       </span>
                     )}
-                    {(b.commentarySource === 'groq' || b.commentarySource === 'gemini') && (
+                    {b.commentarySource === 'groq' || b.commentarySource === 'gemini' ? (
                       <span className="text-[9px] font-bold text-[#00B8C7] bg-[#00B8C7]/15 border border-[#00B8C7]/30 px-1.5 py-0.5 rounded uppercase">
                         {b.commentarySource === 'groq' ? 'Groq AI' : 'Gemini AI'}
                       </span>
-                    )}
+                    ) : b.commentarySource === 'template' ? (
+                      <span
+                        title="Provisional template commentary while AI commentary is queued or unavailable"
+                        className="text-[9px] font-bold text-[#9699A3] bg-[#17181D] border border-[#262830] px-1.5 py-0.5 rounded uppercase"
+                      >
+                        Template
+                      </span>
+                    ) : null}
                   </div>
                   <span className="text-[10px] text-[#9699A3] font-mono font-bold px-2 py-0.5 rounded bg-[#17181D]">
                     {b.runs} {b.runs === 1 ? 'run' : 'runs'}

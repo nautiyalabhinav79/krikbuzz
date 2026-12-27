@@ -18,10 +18,24 @@ export const Predictions: React.FC = () => {
   } = useApp();
 
   const currInn = activeMatch.currentInnings === 1 ? activeMatch.innings1 : activeMatch.innings2;
+  const currLegalBalls =
+    typeof currInn.legalBalls === 'number'
+      ? currInn.legalBalls
+      : Math.floor(currInn.overs) * 6 + Math.round((currInn.overs % 1) * 10);
+  const completedOvers = Math.floor(currLegalBalls / 6);
+  const ballsInCurrentOver = currLegalBalls % 6;
+  const currentOverHasIllegalBall = currInn.recentBalls.some(
+    (b) =>
+      b.innings === activeMatch.currentInnings &&
+      b.overNumber === completedOvers &&
+      (b.demoCycle === undefined || activeMatch.demoCycle === undefined || b.demoCycle === activeMatch.demoCycle),
+  );
   const computedNextOver =
-    currInn.overs === 0 && currInn.score === 0 && currInn.extras.total === 0
-      ? 1
-      : Math.floor(currInn.overs) + 2;
+    ballsInCurrentOver === 0
+      ? currentOverHasIllegalBall
+        ? completedOvers + 2
+        : completedOvers + 1
+      : completedOvers + 2;
 
   const [targetOver, setTargetOver] = useState<number>(
     apiConnected ? computedNextOver : INITIAL_OVER_PREDICTION.overNumber,
@@ -30,10 +44,12 @@ export const Predictions: React.FC = () => {
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string>('');
   const [error, setError] = useState<string>('');
   const [successMsg, setSuccessMsg] = useState<string>('');
   const [serverPredictions, setServerPredictions] = useState<ApiPrediction[]>([]);
   const [localHistory] = useState<PredictionHistoryItem[]>(INITIAL_PREDICTION_HISTORY);
+  const [retryTick, setRetryTick] = useState<number>(0);
 
   useEffect(() => {
     setError('');
@@ -53,6 +69,7 @@ export const Predictions: React.FC = () => {
     }
     let cancelled = false;
     setLoading(true);
+    setLoadError('');
     predictionApi
       .mine(activeMatchKey)
       .then((res) => {
@@ -63,7 +80,9 @@ export const Predictions: React.FC = () => {
         }
       })
       .catch(() => {
-        // leave empty on transient error
+        if (!cancelled) {
+          setLoadError('Unable to load your predictions right now.');
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -71,22 +90,28 @@ export const Predictions: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [apiConnected, user, activeMatchKey, predictionVersion]);
+  }, [apiConnected, user, activeMatchKey, predictionVersion, retryTick]);
 
   const activeServerPred = serverPredictions.find(
-    (p) => p.innings === activeMatch.currentInnings && p.over === targetOver,
+    (p) =>
+      p.innings === activeMatch.currentInnings &&
+      p.over === targetOver &&
+      (p.demoCycle ?? 1) === (activeMatch.demoCycle ?? 1),
   );
 
   const effectiveSubmitted = apiConnected ? Boolean(activeServerPred) : isSubmitted;
   const effectiveBucket = apiConnected ? activeServerPred?.bucket ?? selectedBucket : selectedBucket;
 
   const overStartLegalBalls = (targetOver - 1) * 6;
-  const currLegalBalls = Math.floor(currInn.overs) * 6 + Math.round((currInn.overs % 1) * 10);
+  const targetOverHasBall = currInn.recentBalls.some(
+    (b) =>
+      b.innings === activeMatch.currentInnings &&
+      b.overNumber === targetOver - 1 &&
+      (b.demoCycle === undefined || activeMatch.demoCycle === undefined || b.demoCycle === activeMatch.demoCycle),
+  );
   const isOverLocked =
     activeMatch.status !== 'live' ||
-    (apiConnected &&
-      ((targetOver === 1 && (currLegalBalls > 0 || currInn.score > 0 || currInn.extras.total > 0)) ||
-        currLegalBalls > overStartLegalBalls));
+    (apiConnected && (currLegalBalls > overStartLegalBalls || targetOverHasBall));
 
   const handleSelectBucket = (bucket: RunBucket) => {
     if (effectiveSubmitted || isOverLocked) return;
@@ -148,21 +173,21 @@ export const Predictions: React.FC = () => {
   const accuracy = history.length > 0 ? Number(((totalCorrect / history.length) * 100).toFixed(1)) : 0;
 
   return (
-    <div className="p-6 space-y-6 overflow-y-auto max-w-full">
+    <div className="p-4 sm:p-6 space-y-5 sm:space-y-6 max-w-full min-w-0">
       {/* Top Banner */}
-      <div className="bg-[#202126] border border-[#262830] rounded-2xl p-6 shadow-xl flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="bg-[#202126] border border-[#262830] rounded-2xl p-4 sm:p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2 mb-1">
-            <Target className="w-5 h-5 text-[#00B8C7]" />
+            <Target className="w-5 h-5 text-[#00B8C7]" aria-hidden="true" />
             <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-[#00B8C7]/20 text-[#00B8C7] uppercase tracking-wider">
               Fan Prediction Competition
             </span>
           </div>
-          <h1 className="text-2xl font-black text-white">Over-by-Over Challenge</h1>
+          <h1 className="text-xl sm:text-2xl font-black text-white">Over-by-Over Challenge</h1>
           <p className="text-xs text-[#9699A3] mt-1">Predict match over runs, climb the global ranks, and earn Fan Points!</p>
         </div>
 
-        <div className="flex items-center space-x-4">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="bg-[#17181D] px-4 py-3 rounded-xl border border-[#262830] flex items-center space-x-3">
             <Coins className="w-6 h-6 text-amber-400" />
             <div>
@@ -200,20 +225,20 @@ export const Predictions: React.FC = () => {
             </div>
 
             {error && (
-              <div className="mb-4 bg-[#E72B83]/15 border border-[#E72B83]/40 text-[#E72B83] rounded-xl p-3 text-xs flex items-center space-x-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
+              <div role="alert" className="mb-4 bg-[#E72B83]/15 border border-[#E72B83]/40 text-[#E72B83] rounded-xl p-3 text-xs flex items-center space-x-2">
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
             {successMsg && (
-              <div className="mb-4 bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 rounded-xl p-3 text-xs flex items-center space-x-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <div role="status" className="mb-4 bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 rounded-xl p-3 text-xs flex items-center space-x-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{successMsg}</span>
               </div>
             )}
 
             {/* Match & Batting Info */}
-            <div className="bg-[#262830] rounded-xl p-4 mb-6 flex items-center justify-between text-xs gap-3">
+            <div className="bg-[#262830] rounded-xl p-3.5 sm:p-4 mb-5 sm:mb-6 flex flex-wrap items-center justify-between text-xs gap-3">
               <div>
                 <div className="text-[#9699A3]">Active Match</div>
                 <div className="font-bold text-white mt-0.5">{activeMatch.team1.shortName} vs {activeMatch.team2.shortName} ({activeMatch.format})</div>
@@ -231,7 +256,7 @@ export const Predictions: React.FC = () => {
             {/* Selection Buckets */}
             <div className="mb-6">
               <div className="text-xs font-semibold text-[#9699A3] mb-3">Select Run Range Bucket:</div>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2.5 sm:gap-4" role="group" aria-label="Select run range bucket">
                 {(['0-5', '6-10', '11+'] as RunBucket[]).map((bucket) => {
                   const isSelected = effectiveBucket === bucket;
                   const disabled = effectiveSubmitted || isOverLocked;
@@ -239,9 +264,11 @@ export const Predictions: React.FC = () => {
                   return (
                     <button
                       key={bucket}
+                      type="button"
                       disabled={disabled}
+                      aria-pressed={isSelected}
                       onClick={() => handleSelectBucket(bucket)}
-                      className={`p-5 rounded-2xl border text-center transition-all flex flex-col items-center justify-center ${
+                      className={`p-3.5 sm:p-5 rounded-2xl border text-center transition-all flex flex-col items-center justify-center min-h-[76px] ${
                         isSelected
                           ? 'bg-[#7057B8] text-white border-[#7057B8] shadow-lg shadow-[#7057B8]/30 scale-[1.02]'
                           : 'bg-[#17181D] hover:bg-[#262830] text-[#F2F2F4] border-[#262830]'
@@ -319,10 +346,22 @@ export const Predictions: React.FC = () => {
           )}
 
           {/* Prediction History */}
-          <div className="bg-[#202126] border border-[#262830] rounded-2xl p-6 shadow-xl">
+          <div className="bg-[#202126] border border-[#262830] rounded-2xl p-4 sm:p-6 shadow-xl">
             <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Past Over Predictions History</h3>
+            {loadError && (
+              <div role="alert" className="mb-3 bg-[#E72B83]/15 border border-[#E72B83]/40 text-[#E72B83] rounded-xl p-3 text-xs flex items-center justify-between gap-2">
+                <span>{loadError}</span>
+                <button
+                  type="button"
+                  onClick={() => setRetryTick((t) => t + 1)}
+                  className="px-2.5 py-1 rounded-lg bg-[#E72B83]/20 hover:bg-[#E72B83]/30 font-bold"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
             {loading ? (
-              <div className="text-xs text-[#9699A3]">Loading predictions...</div>
+              <div role="status" className="text-xs text-[#9699A3]">Loading predictions...</div>
             ) : history.length > 0 ? (
               <div className="space-y-3">
                 {history.map((h) => (

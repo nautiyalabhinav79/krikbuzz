@@ -10,6 +10,7 @@ export interface IPrediction extends Document {
   userName: string;
   matchId: mongoose.Types.ObjectId;
   matchSlug: string;
+  demoCycle: number;
   innings: 1 | 2;
   /** 1-indexed over number being predicted (e.g. 17 means balls 16.1–16.6). */
   over: number;
@@ -19,6 +20,8 @@ export interface IPrediction extends Document {
   actualBucket?: RunBucket;
   resultType?: PredictionResultType;
   pointsEarned: number;
+  /** Tracks whether User aggregate stats/points were applied (for standalone crash recovery). */
+  pointsApplied?: boolean;
   settledAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -30,6 +33,7 @@ const predictionSchema = new Schema<IPrediction>(
     userName: { type: String, required: true, trim: true },
     matchId: { type: Schema.Types.ObjectId, ref: 'Match', required: true },
     matchSlug: { type: String, required: true, trim: true },
+    demoCycle: { type: Number, default: 1, min: 1, required: true },
     innings: { type: Number, enum: [1, 2], required: true },
     over: { type: Number, required: true, min: 1 },
     bucket: { type: String, enum: ['0-5', '6-10', '11+'], required: true },
@@ -38,6 +42,7 @@ const predictionSchema = new Schema<IPrediction>(
     actualBucket: { type: String, enum: ['0-5', '6-10', '11+'] },
     resultType: { type: String, enum: ['exact', 'adjacent', 'incorrect'] },
     pointsEarned: { type: Number, default: 0, min: 0 },
+    pointsApplied: { type: Boolean },
     settledAt: { type: Date },
   },
   {
@@ -46,9 +51,10 @@ const predictionSchema = new Schema<IPrediction>(
   },
 );
 
-predictionSchema.index({ userId: 1, matchId: 1, innings: 1, over: 1 }, { unique: true });
-predictionSchema.index({ matchId: 1, innings: 1, over: 1, status: 1 });
+predictionSchema.index({ userId: 1, matchId: 1, demoCycle: 1, innings: 1, over: 1 }, { unique: true });
+predictionSchema.index({ matchId: 1, demoCycle: 1, innings: 1, over: 1, status: 1 });
 predictionSchema.index({ matchId: 1, status: 1, pointsEarned: -1 });
+predictionSchema.index({ status: 1, pointsApplied: 1 });
 predictionSchema.index({ createdAt: -1, status: 1 });
 
 export const Prediction: Model<IPrediction> =
@@ -62,6 +68,7 @@ export function toPredictionDTO(doc: IPrediction) {
     userName: doc.userName,
     matchId: doc.matchId.toString(),
     matchSlug: doc.matchSlug,
+    demoCycle: doc.demoCycle ?? 1,
     innings: doc.innings,
     over: doc.over,
     bucket: doc.bucket,

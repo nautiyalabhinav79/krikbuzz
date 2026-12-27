@@ -20,6 +20,8 @@ export interface IUser extends Document {
   badge: UserBadge;
   points: number;
   stats: IUserStats;
+  /** Durable per-prediction credit ledger for single-document atomic idempotency (never exposed). */
+  appliedPredictionIds?: mongoose.Types.ObjectId[];
   isBanned: boolean;
   mutedUntil: Date | null;
   createdAt: Date;
@@ -83,6 +85,11 @@ const userSchema = new Schema<IUser>(
     stats: {
       type: userStatsSchema,
       default: () => ({}),
+    },
+    appliedPredictionIds: {
+      type: [Schema.Types.ObjectId],
+      default: [],
+      select: false,
     },
     isBanned: {
       type: Boolean,
