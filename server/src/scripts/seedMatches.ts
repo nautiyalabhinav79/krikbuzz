@@ -1,6 +1,7 @@
 import { connectDatabase, disconnectDatabase } from '../config/db.js';
 import { getEnv } from '../config/env.js';
 import { Match } from '../models/Match.js';
+import { ensureDemoMatch } from '../services/simulator.service.js';
 import { logger } from '../utils/logger.js';
 
 const SEED_MATCHES = [
@@ -278,10 +279,11 @@ async function seedMatches(): Promise<void> {
       await Match.findOneAndUpdate(
         { slug: match.slug },
         { $setOnInsert: match },
-        { upsert: true, new: true, runValidators: true },
+        { upsert: true, returnDocument: 'after', runValidators: true },
       );
       logger.info('Seeded match (idempotent)', { slug: match.slug });
     }
+    await ensureDemoMatch();
   } finally {
     await disconnectDatabase();
   }

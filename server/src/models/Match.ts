@@ -108,6 +108,8 @@ export interface IMatch extends Document {
   toss: string;
   currentInnings: 1 | 2;
   lastSeq: number;
+  simulatorRunning?: boolean;
+  demoCycle?: number;
   innings1: IInnings;
   innings2: IInnings;
   winProbability: IWinProbability;
@@ -249,6 +251,8 @@ const matchSchema = new Schema<IMatch>(
     currentInnings: { type: Number, enum: [1, 2], default: 1, required: true },
     // Strictly monotonic delivery sequence counter used by Phase 4 replay/WebSocket.
     lastSeq: { type: Number, default: 0, min: 0, required: true },
+    simulatorRunning: { type: Boolean, default: false },
+    demoCycle: { type: Number, default: 1, min: 1 },
     innings1: { type: inningsSchema, required: true },
     innings2: { type: inningsSchema, required: true },
     winProbability: {
@@ -326,6 +330,8 @@ export function toMatchDTO(match: IMatch) {
     toss: match.toss,
     currentInnings: match.currentInnings,
     lastSeq: match.lastSeq,
+    simulatorRunning: Boolean(match.simulatorRunning),
+    demoCycle: match.demoCycle ?? 1,
     innings1: mapInnings(match.innings1),
     innings2: mapInnings(match.innings2),
     winProbability: match.winProbability,

@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { login, signup } from '../controllers/auth.controller.js';
+import { login, me, signup } from '../controllers/auth.controller.js';
+import { requireAuth } from '../middleware/auth.middleware.js';
 import { createAuthRateLimiter } from '../middleware/rateLimit.middleware.js';
 import { validate } from '../middleware/validate.middleware.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -22,6 +23,8 @@ export function createAuthRouter() {
     validate({ body: loginSchema }),
     asyncHandler(login),
   );
+
+  router.get('/me', requireAuth, asyncHandler(me));
 
   return router;
 }
