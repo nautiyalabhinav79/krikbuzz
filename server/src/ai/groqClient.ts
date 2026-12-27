@@ -190,18 +190,81 @@ function inspectRateLimitHeaders(headers: Headers): void {
   }
 }
 
+const QUOTA_ERROR_CODES = new Set([
+  'insufficient_quota',
+  'quota_exceeded',
+  'billing_hard_limit_reached',
+  'credit_balance_exhausted',
+  'account_deactivated',
+]);
+
+const QUOTA_EXHAUSTED_PATTERNS: RegExp[] = [
+  /\bexceeded your current quota\b/i,
+  /\binsufficient quota\b/i,
+  /\bquota (?:has been )?(?:exhausted|exceeded)\b/i,
+  /\bbilling hard limit (?:has been )?reached\b/i,
+  /\b(?:out of credits|no remaining credits|credit balance exhausted)\b/i,
+  /\b(?:tokens|requests) per day\b.*\b(?:limit reached|limit exceeded|exhausted)\b/i,
+  /\blimit:\s*0\b/i,
+];
+
+function redactApiKey(text: string, apiKey: string): string {
+  if (!apiKey || !text) return text;
+  return text.split(apiKey).join('[REDACTED]');
+}
+
 function isQuotaExhaustedMessage(msg: string, code?: string): boolean {
-  const lower = `${msg} ${code ?? ''}`.toLowerCase();
-  return (
-    lower.includes('insufficient_quota') ||
-    lower.includes('quota exceeded') ||
-    lower.includes('exceeded your current quota') ||
-    lower.includes('daily') ||
-    lower.includes('tokens per day') ||
-    lower.includes('requests per day') ||
-    lower.includes('limit: 0') ||
-    lower.includes('billing')
-  );
+  const normalizedCode = code?.trim().toLowerCase();
+  if (normalizedCode && QUOTA_ERROR_CODES.has(normalizedCode)) {
+    return true;
+  }
+  return QUOTA_EXHAUSTED_PATTERNS.some((pattern) => pattern.test(msg));
+}
+
+function parseChatCompletionPayload(
+  data: unknown,
+  fallbackModel: string,
+): GroqGenerateResult {
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+    throw new GroqError('MALFORMED_RESPONSE', 'Groq response must be a JSON object');
+  }
+  const obj = data as Record<string, unknown>;
+  if (!Array.isArray(obj.choices) || obj.choices.length === 0) {
+    throw new GroqError('MALFORMED_RESPONSE', 'Groq response missing non-empty choices array');
+  }
+  const firstChoice = obj.choices[0];
+  if (typeof firstChoice !== 'object' || firstChoice === null || Array.isArray(firstChoice)) {
+    throw new GroqError('MALFORMED_RESPONSE', 'Groq response choice entry is invalid');
+  }
+  const message = (firstChoice as Record<string, unknown>).message;
+  if (typeof message !== 'object' || message === null || Array.isArray(message)) {
+    throw new GroqError('MALFORMED_RESPONSE', 'Groq response missing message object');
+  }
+  const content = (message as Record<string, unknown>).content;
+  if (typeof content !== 'string' || !content.trim()) {
+    throw new GroqError('MALFORMED_RESPONSE', 'Groq response missing completion content');
+  }
+  const usedModel =
+    typeof obj.model === 'string' && obj.model.trim() ? obj.model.trim() : fallbackModel;
+  return { text: content.trim(), model: usedModel };
+}
+
+function assertCooldownInactive(purpose: GroqPurpose): void {
+  const now = Date.now();
+  if (now < cooldownUntilMs) {
+    const retryAfterMs = cooldownUntilMs - now;
+    metrics.skippedCooldown += 1;
+    logger.warn('Groq retry skipped (cooldown active)', {
+      event: 'groq_skipped_cooldown',
+      purpose,
+      retryAfterMs,
+    });
+    throw new GroqError(
+      'COOLDOWN_ACTIVE',
+      `Groq cooldown active; retry after ${Math.ceil(retryAfterMs / 1000)}s`,
+      { retryAfterMs },
+    );
+  }
 }
 
 function reserveRpmSlot(purpose: GroqPurpose): { rpmUsed: number; maxRpm: number } {
@@ -330,17 +393,27 @@ async function executeGroqRequest(options: GroqGenerateOptions): Promise<GroqGen
       inspectRateLimitHeaders(response.headers);
 
       if (!response.ok) {
-        const rawErrText = await response.text().catch(() => '');
+        const rawErrText = redactApiKey(await response.text().catch(() => ''), apiKey);
         let errMessage = rawErrText.slice(0, 240) || `HTTP ${response.status}`;
         let errCode: string | undefined;
         try {
-          const parsed = JSON.parse(rawErrText) as {
-            error?: { message?: string; code?: string; type?: string };
-          };
-          errMessage = parsed.error?.message ?? errMessage;
-          errCode = parsed.error?.code ?? parsed.error?.type;
+          const parsed: unknown = JSON.parse(rawErrText);
+          if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+            const errObj = (parsed as Record<string, unknown>).error;
+            if (typeof errObj === 'object' && errObj !== null && !Array.isArray(errObj)) {
+              const e = errObj as Record<string, unknown>;
+              if (typeof e.message === 'string' && e.message.trim()) {
+                errMessage = redactApiKey(e.message, apiKey).slice(0, 240);
+              }
+              if (typeof e.code === 'string' && e.code.trim()) {
+                errCode = e.code.trim();
+              } else if (typeof e.type === 'string' && e.type.trim()) {
+                errCode = e.type.trim();
+              }
+            }
+          }
         } catch {
-          // keep text fallback
+          // keep sanitized text fallback
         }
 
         // 1. Invalid / revoked API key — NEVER retry
@@ -423,6 +496,7 @@ async function executeGroqRequest(options: GroqGenerateOptions): Promise<GroqGen
           });
           lastError = rateErr;
           if (attempt < maxRetries) {
+            assertCooldownInactive(purpose);
             const waitMs = Math.min(
               MAX_INLINE_RETRY_WAIT_MS,
               Math.max(500 * 2 ** attempt, retryAfterMs ?? 0),
@@ -448,6 +522,7 @@ async function executeGroqRequest(options: GroqGenerateOptions): Promise<GroqGen
         lastError = providerErr;
         metrics.otherFailures += 1;
         if (response.status >= 500 && attempt < maxRetries) {
+          assertCooldownInactive(purpose);
           const waitMs = 500 * 2 ** attempt;
           logger.warn('Groq provider 5xx — retrying', {
             event: 'groq_retry',
@@ -462,7 +537,7 @@ async function executeGroqRequest(options: GroqGenerateOptions): Promise<GroqGen
         throw providerErr;
       }
 
-      // Parse Chat Completions response safely
+      // Parse and structurally validate Chat Completions response safely
       let data: unknown;
       try {
         data = await response.json();
@@ -471,32 +546,26 @@ async function executeGroqRequest(options: GroqGenerateOptions): Promise<GroqGen
         throw new GroqError('MALFORMED_RESPONSE', 'Groq returned invalid JSON');
       }
 
-      const content = (
-        data as {
-          choices?: Array<{ message?: { content?: unknown } }>;
-          model?: string;
-        }
-      )?.choices?.[0]?.message?.content;
-
-      if (typeof content !== 'string' || !content.trim()) {
+      let parsedCompletion: GroqGenerateResult;
+      try {
+        parsedCompletion = parseChatCompletionPayload(data, model);
+      } catch (err) {
         metrics.otherFailures += 1;
-        throw new GroqError('MALFORMED_RESPONSE', 'Groq response missing completion content');
+        throw err;
       }
 
-      const usedModel =
-        (data as { model?: string })?.model || model;
       metrics.succeeded += 1;
 
       logger.info('Groq request succeeded', {
         event: 'groq_success',
         purpose,
-        model: usedModel,
+        model: parsedCompletion.model,
         durationMs: Date.now() - startedAt,
         rpmUsed: outboundTimestamps.length,
         maxRpm: slot.maxRpm,
       });
 
-      return { text: content.trim(), model: usedModel };
+      return parsedCompletion;
     } catch (err) {
       lastError = err;
       if (err instanceof GroqError) {
@@ -505,12 +574,14 @@ async function executeGroqRequest(options: GroqGenerateOptions): Promise<GroqGen
           err.code === 'MODEL_UNAVAILABLE' ||
           err.code === 'QUOTA_EXHAUSTED' ||
           err.code === 'COOLDOWN_ACTIVE' ||
-          err.code === 'MALFORMED_RESPONSE'
+          err.code === 'MALFORMED_RESPONSE' ||
+          err.code === 'RATE_LIMIT'
         ) {
           throw err;
         }
         if ((err.code === 'TIMEOUT' || err.code === 'NETWORK_ERROR') && attempt < maxRetries) {
           metrics.otherFailures += 1;
+          assertCooldownInactive(purpose);
           const waitMs = 400 * 2 ** attempt;
           logger.warn('Groq timeout/network failure — retrying', {
             event: 'groq_retry',
@@ -533,9 +604,9 @@ async function executeGroqRequest(options: GroqGenerateOptions): Promise<GroqGen
         event: 'groq_failed',
         purpose,
         attempt: attempt + 1,
-        error: err instanceof Error ? err.message : String(err),
+        error: redactApiKey(err instanceof Error ? err.message : String(err), apiKey),
       });
-      throw err instanceof Error ? err : new Error(String(err));
+      throw err instanceof Error ? err : new Error(redactApiKey(String(err), apiKey));
     }
   }
 

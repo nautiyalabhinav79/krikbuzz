@@ -32,6 +32,7 @@ export interface IBall extends Document {
   _id: mongoose.Types.ObjectId;
   matchId: mongoose.Types.ObjectId;
   matchSlug: string;
+  demoCycle: number;
   seq: number;
   innings: 1 | 2;
   /** 0-indexed completed overs before this delivery (e.g. 15.2 -> over: 15, ball: 2). */
@@ -65,6 +66,7 @@ const ballSchema = new Schema<IBall>(
   {
     matchId: { type: Schema.Types.ObjectId, ref: 'Match', required: true },
     matchSlug: { type: String, required: true, trim: true },
+    demoCycle: { type: Number, default: 1, min: 1, required: true },
     seq: { type: Number, required: true, min: 1 },
     innings: { type: Number, enum: [1, 2], required: true },
     over: { type: Number, required: true, min: 0 },
@@ -120,7 +122,7 @@ const ballSchema = new Schema<IBall>(
 
 ballSchema.index({ matchId: 1, seq: 1 }, { unique: true });
 ballSchema.index({ matchSlug: 1, seq: 1 });
-ballSchema.index({ matchId: 1, innings: 1, overNumber: 1, seq: 1 });
+ballSchema.index({ matchId: 1, demoCycle: 1, innings: 1, overNumber: 1, seq: 1 });
 ballSchema.index(
   { matchId: 1, idempotencyKey: 1 },
   { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } },
@@ -133,6 +135,7 @@ export interface BallDTO {
   id: string;
   matchId: string;
   matchSlug: string;
+  demoCycle: number;
   seq: number;
   innings: 1 | 2;
   over: number;
@@ -161,6 +164,7 @@ export function toBallDTO(doc: IBall): BallDTO {
     id: doc._id.toString(),
     matchId: doc.matchId.toString(),
     matchSlug: doc.matchSlug,
+    demoCycle: doc.demoCycle ?? 1,
     seq: doc.seq,
     innings: doc.innings,
     over: doc.over,

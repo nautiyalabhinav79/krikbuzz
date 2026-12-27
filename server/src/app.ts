@@ -13,6 +13,8 @@ export function createApp(): Express {
   const app = express();
 
   app.disable('x-powered-by');
+  // Trust Render / single-hop reverse proxy so express-rate-limit uses real client IPs.
+  app.set('trust proxy', 1);
   app.use(helmet());
 
   app.use(

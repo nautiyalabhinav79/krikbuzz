@@ -13,15 +13,19 @@ export const Leaderboard: React.FC = () => {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [serverEntries, setServerEntries] = useState<LeaderboardUser[] | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
+  const [retryTick, setRetryTick] = useState<number>(0);
   const pageSize = 6;
 
   useEffect(() => {
     if (!apiConnected) {
       setServerEntries(null);
+      setError('');
       return;
     }
     let cancelled = false;
     setLoading(true);
+    setError('');
     const req =
       matchFilter === 'overall'
         ? leaderboardApi.global(timeFilter, 100)
@@ -37,7 +41,10 @@ export const Leaderboard: React.FC = () => {
         );
       })
       .catch(() => {
-        if (!cancelled) setServerEntries([]);
+        if (!cancelled) {
+          setServerEntries([]);
+          setError('Unable to load leaderboard from server.');
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -45,7 +52,7 @@ export const Leaderboard: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [apiConnected, matchFilter, timeFilter, user, predictionVersion]);
+  }, [apiConnected, matchFilter, timeFilter, user, predictionVersion, retryTick]);
 
   const baseList = apiConnected && serverEntries !== null ? serverEntries : INITIAL_LEADERBOARD;
 
@@ -106,27 +113,29 @@ export const Leaderboard: React.FC = () => {
   const paginatedUsers = tableUsers.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   return (
-    <div className="p-6 space-y-6 overflow-y-auto max-w-full">
+    <div className="p-4 sm:p-6 space-y-5 sm:space-y-6 max-w-full min-w-0">
       {/* Top Header */}
-      <div className="bg-[#202126] border border-[#262830] rounded-2xl p-6 shadow-xl flex flex-col md:flex-row items-center justify-between gap-4">
+      <div className="bg-[#202126] border border-[#262830] rounded-2xl p-4 sm:p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2 mb-1">
-            <Trophy className="w-5 h-5 text-amber-400" />
+            <Trophy className="w-5 h-5 text-amber-400" aria-hidden="true" />
             <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-amber-400/20 text-amber-400 uppercase tracking-wider">
-              Global Standings & Rankings
+              {apiConnected ? 'Global Standings & Rankings' : 'Demo Standings & Rankings'}
             </span>
           </div>
-          <h1 className="text-2xl font-black text-white">Prediction Grandmaster Leaderboard</h1>
+          <h1 className="text-xl sm:text-2xl font-black text-white">Prediction Grandmaster Leaderboard</h1>
           <p className="text-xs text-[#9699A3] mt-1">Top cricket analysts and predictor champions across the world.</p>
         </div>
 
         {/* Time Filters */}
-        <div className="flex items-center bg-[#17181D] p-1 rounded-xl border border-[#262830]">
-          {(['weekly', 'monthly', 'alltime'] as const).map(tf => (
+        <div role="group" aria-label="Leaderboard timeframe" className="flex flex-wrap items-center bg-[#17181D] p-1 rounded-xl border border-[#262830] self-start md:self-auto">
+          {(['weekly', 'monthly', 'alltime'] as const).map((tf) => (
             <button
               key={tf}
+              type="button"
+              aria-pressed={timeFilter === tf}
               onClick={() => { setTimeFilter(tf); setCurrentPage(1); }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold capitalize transition-all ${timeFilter === tf ? 'bg-[#7057B8] text-white shadow' : 'text-[#9699A3] hover:text-white'}`}
+              className={`px-3 sm:px-3.5 py-2 rounded-lg text-xs font-bold capitalize transition-all ${timeFilter === tf ? 'bg-[#7057B8] text-white shadow' : 'text-[#9699A3] hover:text-white'}`}
             >
               {tf === 'alltime' ? 'All-Time' : tf}
             </button>
@@ -134,10 +143,23 @@ export const Leaderboard: React.FC = () => {
         </div>
       </div>
 
+      {error && (
+        <div role="alert" className="bg-[#E72B83]/15 border border-[#E72B83]/40 text-[#E72B83] rounded-xl px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setRetryTick((t) => t + 1)}
+            className="px-3 py-1 rounded-lg bg-[#E72B83]/20 hover:bg-[#E72B83]/30 font-bold"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Your Rank Card & Match Filter */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Your Rank Card */}
-        <div className="bg-gradient-to-br from-[#7057B8]/20 to-[#202126] border border-[#7057B8]/40 rounded-2xl p-6 shadow-xl flex items-center justify-between">
+        <div className="bg-gradient-to-br from-[#7057B8]/20 to-[#202126] border border-[#7057B8]/40 rounded-2xl p-4 sm:p-6 shadow-xl flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center space-x-4">
             <img src={currentUser.avatar} alt={currentUser.name} className="w-14 h-14 rounded-2xl object-cover ring-2 ring-[#7057B8]" />
             <div>
@@ -155,24 +177,26 @@ export const Leaderboard: React.FC = () => {
         {/* Match Filter & Sorting Controls */}
         <div className="lg:col-span-2 bg-[#202126] border border-[#262830] rounded-2xl p-6 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="w-full sm:w-auto flex-1">
-            <label className="block text-[10px] text-[#9699A3] uppercase font-bold mb-1">Match Filter</label>
+            <label htmlFor="lb-match-filter" className="block text-[10px] text-[#9699A3] uppercase font-bold mb-1">Match Filter</label>
             <select
+              id="lb-match-filter"
               value={matchFilter}
               onChange={(e) => { setMatchFilter(e.target.value); setCurrentPage(1); }}
               className="w-full bg-[#17181D] text-xs text-white px-3.5 py-2.5 rounded-xl border border-[#262830] focus:outline-none focus:border-[#7057B8]"
             >
               <option value="overall">Overall Leaderboard (All Matches)</option>
-              {matches.map(m => (
+              {matches.map((m) => (
                 <option key={m.id} value={m.slug || m.id}>{m.team1.shortName} vs {m.team2.shortName} • {m.series}</option>
               ))}
             </select>
           </div>
 
           <div className="w-full sm:w-auto flex-1">
-            <label className="block text-[10px] text-[#9699A3] uppercase font-bold mb-1">Sort By</label>
+            <label htmlFor="lb-sort-by" className="block text-[10px] text-[#9699A3] uppercase font-bold mb-1">Sort By</label>
             <select
+              id="lb-sort-by"
               value={sortBy}
-              onChange={(e) => { setSortBy(e.target.value as any); setCurrentPage(1); }}
+              onChange={(e) => { setSortBy(e.target.value as 'points' | 'accuracy' | 'correctPredictions'); setCurrentPage(1); }}
               className="w-full bg-[#17181D] text-xs text-white px-3.5 py-2.5 rounded-xl border border-[#262830] focus:outline-none focus:border-[#7057B8]"
             >
               <option value="points">Total Points (High to Low)</option>
@@ -241,17 +265,18 @@ export const Leaderboard: React.FC = () => {
         <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Rankings Table</h3>
         
         {loading ? (
-          <div className="py-12 text-center text-xs text-[#9699A3]">Loading rankings...</div>
+          <div role="status" className="py-12 text-center text-xs text-[#9699A3]">Loading rankings...</div>
         ) : paginatedUsers.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[480px] text-left text-xs">
+              <caption className="sr-only">Prediction leaderboard rankings</caption>
               <thead>
                 <tr className="border-b border-[#262830] text-[#9699A3]">
-                  <th className="pb-3 font-semibold">RANK</th>
-                  <th className="pb-3 font-semibold">USER & BADGE</th>
-                  <th className="pb-3 font-semibold text-right">ACCURACY</th>
-                  <th className="pb-3 font-semibold text-right">CORRECT</th>
-                  <th className="pb-3 font-semibold text-right">POINTS</th>
+                  <th scope="col" className="pb-3 font-semibold">RANK</th>
+                  <th scope="col" className="pb-3 font-semibold">USER &amp; BADGE</th>
+                  <th scope="col" className="pb-3 font-semibold text-right">ACCURACY</th>
+                  <th scope="col" className="pb-3 font-semibold text-right">CORRECT</th>
+                  <th scope="col" className="pb-3 font-semibold text-right">POINTS</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#262830]">
@@ -298,18 +323,22 @@ export const Leaderboard: React.FC = () => {
             </span>
             <div className="flex items-center space-x-2">
               <button
+                type="button"
+                aria-label="Previous page"
                 disabled={currentPage === 1}
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                className="p-2 rounded-lg bg-[#17181D] hover:bg-[#262830] disabled:opacity-40 disabled:cursor-not-allowed border border-[#262830] text-white transition-colors"
+                onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                className="min-w-[38px] min-h-[38px] flex items-center justify-center p-2 rounded-lg bg-[#17181D] hover:bg-[#262830] disabled:opacity-40 disabled:cursor-not-allowed border border-[#262830] text-white transition-colors"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
+                type="button"
+                aria-label="Next page"
                 disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                className="p-2 rounded-lg bg-[#17181D] hover:bg-[#262830] disabled:opacity-40 disabled:cursor-not-allowed border border-[#262830] text-white transition-colors"
+                onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                className="min-w-[38px] min-h-[38px] flex items-center justify-center p-2 rounded-lg bg-[#17181D] hover:bg-[#262830] disabled:opacity-40 disabled:cursor-not-allowed border border-[#262830] text-white transition-colors"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>

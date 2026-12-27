@@ -1,6 +1,6 @@
 import mongoose, { type Document, type Model, Schema } from 'mongoose';
 
-export type CommentaryStatus = 'pending' | 'processing' | 'completed' | 'fallback' | 'failed';
+export type CommentaryStatus = 'pending' | 'queued' | 'processing' | 'completed' | 'fallback' | 'skipped' | 'failed';
 
 export interface ICommentary extends Document {
   _id: mongoose.Types.ObjectId;
@@ -30,7 +30,7 @@ const commentarySchema = new Schema<ICommentary>(
     modelName: { type: String },
     status: {
       type: String,
-      enum: ['pending', 'processing', 'completed', 'fallback', 'failed'],
+      enum: ['pending', 'queued', 'processing', 'completed', 'fallback', 'skipped', 'failed'],
       default: 'pending',
       required: true,
     },

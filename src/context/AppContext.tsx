@@ -106,7 +106,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   wicketAlertsRef.current = wicketAlertsEnabled;
   const [predictions, setPredictions] = useState<Prediction[]>(INITIAL_PREDICTIONS);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(INITIAL_CHAT);
-  const [userPoints, setUserPoints] = useState<number>(3100);
+  const [userPoints, setUserPoints] = useState<number>(0);
   const [notificationsCount, setNotificationsCount] = useState<number>(3);
 
   const [user, setUser] = useState<AuthUser | null>(null);

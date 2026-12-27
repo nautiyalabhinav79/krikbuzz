@@ -122,7 +122,7 @@ export const RightMatchPanel: React.FC = () => {
       <div className="bg-gradient-to-br from-[#7057B8]/20 to-[#202126] border border-[#7057B8]/40 rounded-xl p-4 mb-4">
         <div className="flex items-center space-x-2 mb-2">
           <Award className="w-4 h-4 text-[#00B8C7]" />
-          <h4 className="text-xs font-bold uppercase tracking-wider text-white">Gemini Match Insight</h4>
+          <h4 className="text-xs font-bold uppercase tracking-wider text-white">AI Match Insight</h4>
         </div>
         <p className="text-xs text-[#F2F2F4] leading-relaxed">
           {activeMatch.aiInsight}

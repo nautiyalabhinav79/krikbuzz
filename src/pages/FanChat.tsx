@@ -3,15 +3,6 @@ import { useApp } from '../context/AppContext';
 import { ApiError } from '../services/api';
 import { MessageSquare, Send, ThumbsUp, Users, Trash2, AlertCircle, LogIn } from 'lucide-react';
 
-const ONLINE_PARTICIPANTS = [
-  { name: 'Robart Alex', role: 'Writer, Editor', avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100' },
-  { name: 'Anthony Gomes', role: 'Designer', avatar: 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=100' },
-  { name: 'Robarto Thuan', role: 'UX Designer', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100' },
-  { name: 'Mogen Polshin', role: 'UI Designer', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=100' },
-  { name: 'Shawon Rox', role: 'Writer, Editor', avatar: 'https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=100' },
-  { name: 'Jonathan Doe', role: 'UX Engineer', avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100' },
-];
-
 export const FanChat: React.FC = () => {
   const {
     chatMessages,
@@ -74,33 +65,38 @@ export const FanChat: React.FC = () => {
   };
 
   return (
-    <div className="p-6 h-[calc(100vh-4rem)] flex flex-col xl:flex-row gap-6 max-w-full">
+    <div className="p-4 sm:p-6 h-[calc(100dvh-4rem-4.5rem)] md:h-[calc(100dvh-4rem)] flex flex-col xl:flex-row gap-4 sm:gap-6 max-w-full min-w-0">
       {/* Left Chat Main */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="bg-[#202126] border border-[#262830] rounded-2xl p-4 shadow-xl mb-4 flex items-center justify-between shrink-0">
-          <div className="flex items-center space-x-3">
-            <MessageSquare className="w-5 h-5 text-[#00B8C7]" />
-            <div>
-              <h1 className="text-base font-black text-white">Live Fan Arena Chat</h1>
-              <p className="text-xs text-[#9699A3]">{activeMatch.team1.shortName} vs {activeMatch.team2.shortName} Match Stream • Max 5 msgs / 10s</p>
+        <div className="bg-[#202126] border border-[#262830] rounded-2xl p-3.5 sm:p-4 shadow-xl mb-3 sm:mb-4 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+            <MessageSquare className="w-5 h-5 text-[#00B8C7] shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-black text-white">Live Fan Arena Chat</h1>
+              <p className="text-[11px] sm:text-xs text-[#9699A3] truncate">{activeMatch.team1.shortName} vs {activeMatch.team2.shortName} Match Stream • Max 5 msgs / 10s</p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 flex items-center space-x-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-            <span>{apiConnected ? `${onlineCount} Online` : '1,420 Fans Online'}</span>
+          <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 flex items-center space-x-1.5 shrink-0">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" aria-hidden="true" />
+            <span>{apiConnected ? `${onlineCount} Online` : 'Presence Offline'}</span>
           </span>
         </div>
 
         {error && (
-          <div className="mb-3 bg-[#E72B83]/15 border border-[#E72B83]/40 text-[#E72B83] rounded-xl px-4 py-2.5 text-xs flex items-center space-x-2 shrink-0">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div role="alert" className="mb-3 bg-[#E72B83]/15 border border-[#E72B83]/40 text-[#E72B83] rounded-xl px-4 py-2.5 text-xs flex items-center space-x-2 shrink-0">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
 
         {/* Messages Feed */}
-        <div className="flex-1 bg-[#202126] border border-[#262830] rounded-2xl p-6 overflow-y-auto space-y-4 mb-4 shadow-xl">
+        <div
+          role="log"
+          aria-live="polite"
+          aria-label="Live fan chat messages"
+          className="flex-1 min-h-0 bg-[#202126] border border-[#262830] rounded-2xl p-4 sm:p-6 overflow-y-auto space-y-3 sm:space-y-4 mb-3 sm:mb-4 shadow-xl"
+        >
           {chatMessages.length === 0 ? (
             <div className="text-xs text-[#9699A3] italic text-center py-8">
               No messages in this match room yet. Start the conversation!
@@ -140,10 +136,10 @@ export const FanChat: React.FC = () => {
                   <p className="text-xs text-[#F2F2F4] leading-relaxed break-words">{msg.text}</p>
 
                   <div className="flex items-center space-x-4 mt-3">
-                    <button className="flex items-center space-x-1 text-[11px] text-[#9699A3] hover:text-white transition-colors">
-                      <ThumbsUp className="w-3.5 h-3.5" />
+                    <span className="flex items-center space-x-1 text-[11px] text-[#9699A3]">
+                      <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{msg.likes}</span>
-                    </button>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -164,47 +160,57 @@ export const FanChat: React.FC = () => {
             </button>
           </div>
         ) : (
-          <form onSubmit={(e) => void handleSend(e)} className="bg-[#202126] border border-[#262830] rounded-2xl p-3 flex items-center space-x-3 shrink-0 shadow-xl">
+          <form onSubmit={(e) => void handleSend(e)} className="bg-[#202126] border border-[#262830] rounded-2xl p-2.5 sm:p-3 flex items-center space-x-2 sm:space-x-3 shrink-0 shadow-xl">
+            <label htmlFor="fan-chat-input" className="sr-only">
+              Fan chat message
+            </label>
             <input
+              id="fan-chat-input"
               type="text"
               value={inputText}
               maxLength={500}
               onChange={(e) => setInputText(e.target.value)}
               placeholder="Share your thoughts or cheer for your team..."
-              className="flex-1 bg-[#17181D] text-xs text-[#F2F2F4] placeholder-[#9699A3] px-4 py-3 rounded-xl border border-[#262830] focus:outline-none focus:border-[#7057B8]"
+              className="flex-1 min-w-0 bg-[#17181D] text-xs text-[#F2F2F4] placeholder-[#9699A3] px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-[#262830] focus:outline-none focus:border-[#7057B8]"
             />
             <button
               type="submit"
               disabled={sending}
-              className="bg-[#7057B8] hover:bg-[#7057B8]/80 disabled:opacity-60 text-white px-5 py-3 rounded-xl font-bold text-xs shadow-lg flex items-center space-x-2 transition-all"
+              className="bg-[#7057B8] hover:bg-[#7057B8]/80 disabled:opacity-60 text-white px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-xl font-bold text-xs shadow-lg flex items-center space-x-1.5 sm:space-x-2 transition-all shrink-0"
             >
               <span>{sending ? 'Checking...' : 'Send'}</span>
-              <Send className="w-3.5 h-3.5" />
+              <Send className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </form>
         )}
       </div>
 
-      {/* Right Online Participants Panel */}
+      {/* Right Live Presence Panel (honest WebSocket presence only — no fabricated user list) */}
       <div className="w-full xl:w-72 bg-[#202126] border border-[#262830] rounded-2xl p-4 shadow-xl flex flex-col shrink-0">
-        <div className="flex items-center space-x-2 mb-4 pb-3 border-b border-[#262830]">
-          <Users className="w-4 h-4 text-[#00B8C7]" />
-          <h3 className="text-xs font-bold text-white uppercase tracking-wider">Online Participants</h3>
+        <div className="flex items-center space-x-2 mb-3 pb-3 border-b border-[#262830]">
+          <Users className="w-4 h-4 text-[#00B8C7]" aria-hidden="true" />
+          <h3 className="text-xs font-bold text-white uppercase tracking-wider">Live Room Presence</h3>
         </div>
-        <div className="space-y-3 overflow-y-auto flex-1">
-          {ONLINE_PARTICIPANTS.map((p, idx) => (
-            <div key={idx} className="flex items-center space-x-3 p-2 rounded-xl hover:bg-[#262830] transition-colors">
-              <div className="relative">
-                <img src={p.avatar} alt={p.name} className="w-9 h-9 rounded-xl object-cover ring-1 ring-[#7057B8]" />
-                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[#202126]" />
+        {apiConnected ? (
+          <div className="space-y-2 text-xs">
+            <div className="bg-[#262830] border border-[#262830] rounded-xl p-4">
+              <div className="text-[10px] uppercase tracking-wider font-bold text-[#9699A3] mb-1">
+                Connected Clients
               </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-bold text-white truncate">{p.name}</div>
-                <div className="text-[10px] text-[#9699A3] truncate">{p.role}</div>
+              <div className="text-2xl font-mono font-black text-[#00B8C7]">{onlineCount}</div>
+              <div className="text-[11px] text-[#9699A3] mt-1">
+                Live count synced via WebSocket room presence.
               </div>
             </div>
-          ))}
-        </div>
+            <p className="text-[11px] text-[#9699A3] leading-relaxed px-1">
+              Individual participant names are not exposed by the live presence stream.
+            </p>
+          </div>
+        ) : (
+          <div className="bg-[#262830] border border-[#262830] rounded-xl p-4 text-xs text-[#9699A3] leading-relaxed">
+            Live presence is currently unavailable because the backend WebSocket connection is offline.
+          </div>
+        )}
       </div>
     </div>
   );

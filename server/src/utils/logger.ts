@@ -6,9 +6,30 @@ const REDACT_KEYS = new Set([
   'jwtSecret',
   'JWT_SECRET',
   'MONGODB_URI',
+  'GROQ_API_KEY',
 ]);
 
+function scrubGroqKey(text: string): string {
+  const key = process.env.GROQ_API_KEY?.trim();
+  if (!key || !text) return text;
+  let out = text;
+  const variants = [
+    key,
+    encodeURIComponent(key),
+    Buffer.from(key, 'utf8').toString('base64'),
+  ];
+  for (const variant of variants) {
+    if (variant && out.includes(variant)) {
+      out = out.split(variant).join('[REDACTED]');
+    }
+  }
+  return out;
+}
+
 function redact(value: unknown): unknown {
+  if (typeof value === 'string') {
+    return scrubGroqKey(value);
+  }
   if (Array.isArray(value)) {
     return value.map(redact);
   }
@@ -26,7 +47,7 @@ function log(level: 'info' | 'warn' | 'error', message: string, meta?: Record<st
   const entry = {
     level,
     time: new Date().toISOString(),
-    message,
+    message: scrubGroqKey(message),
     ...(meta ? { meta: redact(meta) } : {}),
   };
   const line = JSON.stringify(entry);
