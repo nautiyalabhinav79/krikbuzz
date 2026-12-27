@@ -196,4 +196,38 @@ Latest verified local run results (standalone `mongodb-memory-server` + mocked G
 
 ## Deployment
 
-See [DEPLOYMENT.md](./DEPLOYMENT.md) for complete Render, Vercel, CORS, HTTPS/WSS, and controlled MongoDB Atlas index migration instructions.
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for complete Render, Vercel, CORS, HTTPS/WSS, and controlled MongoDB Atlas index migration instructions, and [ARCHITECTURE.md](./ARCHITECTURE.md) for system diagrams, data model, and trade-offs.
+
+---
+
+## Test Logins (Safe Evaluator Access)
+
+- **Fan account:** Create a new account directly via **Sign Up** in the app UI (or `POST /api/auth/signup` with `{ "name": "Demo Fan", "email": "...", "password": "..." }`). All public signups are enforced as `fan` on the server.
+- **Admin account:** Admin privileges are strictly server-provisioned via `server/src/scripts/seedAdmin.ts` using environment variables (`ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`). For security, real admin credentials are never committed to this public repository — evaluators testing admin-only endpoints (`POST /api/matches/:id/simulate`, broadcasts, moderation) can either request a demo admin login from the project owner or provision one locally via `npm --prefix server run seed:admin`.
+
+---
+
+## Feature Status Matrix
+
+| Requirement | Status | Notes |
+| --- | --- | --- |
+| **M1** Auth & server-enforced roles | Implemented & tested locally | Bcrypt + HS256 JWT, DB-authoritative RBAC, dummy bcrypt timing guard. |
+| **M2** Live ball feed & scorecard | Implemented & tested locally | Monotonic `seq`, integer `legalBalls`, extras, always-live `demo` simulator, `demoCycle` isolation. |
+| **M3** Realtime WS & full reconnect replay | Implemented & tested locally | Native `ws`, paginated `.lean()` replay (600-ball test passing), local 50-client test (`max 46.4ms`). Public Render `wss://` 50-client test pending post-deploy. |
+| **M4** Predictions & leaderboard | Implemented & tested locally | Legal + illegal ball locking, `10/3/0` scoring, atomic `accuracyPct`, `appliedPredictionIds` recovery ledger. Live Atlas replica-set tx verification pending. |
+| **M5** Moderated realtime fan chat | Implemented & tested locally | `5/10s` rate limit (`429`), local regex + Groq moderation (`422`), live WS presence count. Live Groq verification pending `GROQ_API_KEY`. |
+| **M6** Grounded AI commentary & Ask the Match | Implemented & tested (mocked Groq) | Immediate `Template` line + micro-batched `Groq AI` upgrade, global 10 RPM limiter, cooldown circuit breaker, strict refusal. Live Groq verification pending `GROQ_API_KEY`. |
+| **M7** Responsive UI & accessibility | Implemented & build-verified | Mobile bottom nav, `:focus-visible`, skip link, `AuthModal` focus trap, `aria-live`, form labels, loading/empty/error states. Live device/browser QA pending. |
+| **G1** Redis pub/sub multi-instance WS | Not implemented | Documented as the primary next step in [ARCHITECTURE.md](./ARCHITECTURE.md). |
+| **G2** AI innings summary (3 highlights) | Implemented & tested (mocked Groq) | Persisted on `Match.inningsSummaries`, broadcast via WS `innings_summary`, rendered in Match Centre. |
+| **Bonus** Voice Ask, Wicket Alerts, PWA | Implemented & build-verified | Web Speech API mic + read-aloud, opt-in `Notification` API, `manifest.webmanifest` + `sw.js` + `localStorage` snapshot. |
+
+---
+
+## AI Usage Log
+
+This project was developed with AI engineering assistance (Antigravity / Gemini coding agent) under the developer's direction and review:
+
+- **AI-assisted work:** Repository audits, backend architecture scaffolding (Express/Mongoose models, JWT/bcrypt auth, scoring math, native `ws` paginated replay, micro-batched Groq client, prediction concurrency hardening), responsive/accessibility refinements across the React screens, automated test suites (`phase3.test.ts`, `phases4to7.test.ts`, `groq.test.ts`), and technical documentation (`README.md`, `ARCHITECTURE.md`, `DEPLOYMENT.md`).
+- **Developer (manual) work:** Problem statement analysis and design decisions (native `ws`, `npm`, MongoDB Atlas, switching primary LLM to Groq `openai/gpt-oss-20b`), approving every milestone and code review step, creating and managing MongoDB Atlas / Render / Vercel / Groq accounts and secret environment variables, reviewing commits/merges, and running final live deployment verification.
+
