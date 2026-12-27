@@ -9,6 +9,7 @@ import { AppProvider } from './context/AppContext';
 import { Sidebar } from './components/Sidebar';
 import { TopNav } from './components/TopNav';
 import { RightMatchPanel } from './components/RightMatchPanel';
+import { AuthModal } from './components/AuthModal';
 
 import { Dashboard } from './pages/Dashboard';
 import { MatchCentre } from './pages/MatchCentre';
@@ -49,6 +50,7 @@ export default function App() {
             </div>
           </div>
         </div>
+        <AuthModal />
       </Router>
     </AppProvider>
   );

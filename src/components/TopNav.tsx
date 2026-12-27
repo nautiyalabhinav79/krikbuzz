@@ -1,13 +1,23 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Search, Bell, Coins, ChevronDown, CheckCircle2 } from 'lucide-react';
+import { Search, Bell, Coins, ChevronDown, CheckCircle2, LogIn, LogOut } from 'lucide-react';
 
 export const TopNav: React.FC = () => {
-  const { matches, activeMatchId, setActiveMatchId, userPoints, notificationsCount } = useApp();
+  const {
+    matches,
+    activeMatch,
+    activeMatchId,
+    setActiveMatchId,
+    userPoints,
+    notificationsCount,
+    user,
+    openAuthModal,
+    logout,
+    wsStatus,
+    apiConnected,
+  } = useApp();
   const [showMatchDropdown, setShowMatchDropdown] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-
-  const activeMatch = matches.find(m => m.id === activeMatchId) || matches[0];
 
   return (
     <header className="h-16 bg-[#17181D] border-b border-[#262830] px-6 flex items-center justify-between shrink-0 select-none z-20">
@@ -30,7 +40,7 @@ export const TopNav: React.FC = () => {
             onClick={() => setShowMatchDropdown(!showMatchDropdown)}
             className="flex items-center space-x-3 bg-[#202126] hover:bg-[#262830] px-3.5 py-2 rounded-xl border border-[#262830] text-sm text-[#F2F2F4] transition-all"
           >
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
+            <span className={`w-2.5 h-2.5 rounded-full ${wsStatus === 'live' ? 'bg-emerald-500 animate-ping' : apiConnected ? 'bg-amber-400' : 'bg-[#9699A3]'}`} />
             <span className="font-medium truncate max-w-[240px]">
               {activeMatch.team1.shortName} vs {activeMatch.team2.shortName} • {activeMatch.format}
             </span>
@@ -99,19 +109,43 @@ export const TopNav: React.FC = () => {
           )}
         </button>
 
-        {/* User Profile */}
+        {/* User Profile / Auth */}
         <div className="flex items-center space-x-3 pl-2 border-l border-[#262830]">
-          <div className="w-9 h-9 rounded-xl overflow-hidden ring-1 ring-[#7057B8]">
-            <img 
-              src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100" 
-              alt="Stuard Alex" 
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <div className="hidden lg:block text-left leading-tight">
-            <div className="text-xs font-bold text-[#F2F2F4]">Stuard Alex</div>
-            <div className="text-[10px] text-[#9699A3]">Administrator</div>
-          </div>
+          {user ? (
+            <>
+              <div className="w-9 h-9 rounded-xl overflow-hidden ring-1 ring-[#7057B8] bg-[#262830] flex items-center justify-center text-xs font-black text-white">
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span>{user.name.slice(0, 2).toUpperCase()}</span>
+                )}
+              </div>
+              <div className="hidden lg:block text-left leading-tight">
+                <div className="text-xs font-bold text-[#F2F2F4]">{user.name}</div>
+                <div className="text-[10px] text-[#00B8C7] capitalize">{user.role}</div>
+              </div>
+              <button
+                onClick={logout}
+                title="Sign out"
+                aria-label="Sign out"
+                className="p-2 rounded-xl bg-[#202126] hover:bg-[#E72B83]/20 border border-[#262830] text-[#9699A3] hover:text-[#E72B83] transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </>
+          ) : (
+            <button
+              onClick={openAuthModal}
+              className="flex items-center space-x-2 bg-[#7057B8] hover:bg-[#7057B8]/85 px-3.5 py-2 rounded-xl text-xs font-bold text-white shadow transition-all"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>Sign In</span>
+            </button>
+          )}
         </div>
       </div>
     </header>

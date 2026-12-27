@@ -22,6 +22,15 @@ const envSchema = z.object({
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(15 * 60 * 1000),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(120),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(15),
+  GEMINI_API_KEY: z.string().optional().transform((v) => (v?.trim() ? v.trim() : undefined)),
+  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  GEMINI_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(8000),
+  SIMULATOR_INTERVAL_MS: z.coerce.number().int().min(200).max(10000).default(2500),
+  SIMULATOR_AUTO_START: z
+    .enum(['true', 'false'])
+    .optional()
+    .default('true')
+    .transform((v) => v === 'true'),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

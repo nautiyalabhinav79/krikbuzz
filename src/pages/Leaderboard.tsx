@@ -1,27 +1,67 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { INITIAL_LEADERBOARD } from '../data/mockData';
 import { useApp } from '../context/AppContext';
+import { leaderboardApi } from '../services/api';
 import { LeaderboardUser } from '../types';
 import { Trophy, Award, Medal, Star, Filter, ArrowUpDown, ChevronLeft, ChevronRight, User } from 'lucide-react';
 
 export const Leaderboard: React.FC = () => {
-  const { matches, activeMatchId } = useApp();
+  const { matches, apiConnected, user, predictionVersion } = useApp();
   const [timeFilter, setTimeFilter] = useState<'weekly' | 'monthly' | 'alltime'>('alltime');
   const [matchFilter, setMatchFilter] = useState<string>('overall'); // 'overall' or matchId
   const [sortBy, setSortBy] = useState<'points' | 'accuracy' | 'correctPredictions'>('points');
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [serverEntries, setServerEntries] = useState<LeaderboardUser[] | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
   const pageSize = 6;
 
-  // Filter logic
-  let filtered = INITIAL_LEADERBOARD.filter(user => {
-    if (timeFilter !== 'alltime' && user.timeframe && user.timeframe !== timeFilter) {
-      return false;
+  useEffect(() => {
+    if (!apiConnected) {
+      setServerEntries(null);
+      return;
     }
-    if (matchFilter !== 'overall' && user.matchId && user.matchId !== matchFilter) {
-      return false;
-    }
-    return true;
-  });
+    let cancelled = false;
+    setLoading(true);
+    const req =
+      matchFilter === 'overall'
+        ? leaderboardApi.global(timeFilter, 100)
+        : leaderboardApi.byMatch(matchFilter, 100);
+    req
+      .then((res) => {
+        if (cancelled) return;
+        setServerEntries(
+          res.leaderboard.map((u) => ({
+            ...u,
+            isCurrentUser: user ? u.userId === user.id : false,
+          })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setServerEntries([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiConnected, matchFilter, timeFilter, user, predictionVersion]);
+
+  const baseList = apiConnected && serverEntries !== null ? serverEntries : INITIAL_LEADERBOARD;
+
+  // Filter logic (only needed for offline mock list)
+  let filtered =
+    apiConnected && serverEntries !== null
+      ? [...baseList]
+      : baseList.filter((u) => {
+          if (timeFilter !== 'alltime' && u.timeframe && u.timeframe !== timeFilter) {
+            return false;
+          }
+          if (matchFilter !== 'overall' && u.matchId && u.matchId !== matchFilter) {
+            return false;
+          }
+          return true;
+        });
 
   // Sorting logic
   filtered.sort((a, b) => {
@@ -33,20 +73,29 @@ export const Leaderboard: React.FC = () => {
   // Re-assign ranks based on sorted position
   const rankedUsers: LeaderboardUser[] = filtered.map((u, idx) => ({
     ...u,
-    rank: idx + 1
+    rank: idx + 1,
   }));
 
-  // Find current user (Stuard Alex)
-  const currentUser = rankedUsers.find(u => u.isCurrentUser) || {
-    rank: 5,
-    name: 'Stuard Alex',
+  // Find current user
+  const currentUser = rankedUsers.find((u) => u.isCurrentUser) || (user ? {
+    rank: rankedUsers.length + 1,
+    name: user.name,
+    avatar: user.avatarUrl || 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100',
+    points: user.points,
+    accuracy: user.stats.accuracyPct,
+    correctPredictions: user.stats.exactMatches,
+    badge: user.badge,
+    isCurrentUser: true,
+  } : {
+    rank: 0,
+    name: 'Guest Fan',
     avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100',
-    points: 3100,
-    accuracy: 69.5,
-    correctPredictions: 28,
-    badge: 'Pro',
-    isCurrentUser: true
-  };
+    points: 0,
+    accuracy: 0,
+    correctPredictions: 0,
+    badge: 'Sign in to rank',
+    isCurrentUser: true,
+  });
 
   // Top 3 for Podium (from the full filtered list)
   const top3 = rankedUsers.slice(0, 3);
@@ -114,7 +163,7 @@ export const Leaderboard: React.FC = () => {
             >
               <option value="overall">Overall Leaderboard (All Matches)</option>
               {matches.map(m => (
-                <option key={m.id} value={m.id}>{m.team1.shortName} vs {m.team2.shortName} • {m.series}</option>
+                <option key={m.id} value={m.slug || m.id}>{m.team1.shortName} vs {m.team2.shortName} • {m.series}</option>
               ))}
             </select>
           </div>
@@ -191,7 +240,9 @@ export const Leaderboard: React.FC = () => {
       <div className="bg-[#202126] border border-[#262830] rounded-2xl p-6 shadow-xl overflow-hidden">
         <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Rankings Table</h3>
         
-        {paginatedUsers.length > 0 ? (
+        {loading ? (
+          <div className="py-12 text-center text-xs text-[#9699A3]">Loading rankings...</div>
+        ) : paginatedUsers.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>

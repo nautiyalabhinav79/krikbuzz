@@ -1,145 +1,53 @@
-# Krikbuzz Live Backend API Documentation (Phase 3)
+# Krikbuzz Live Backend API Documentation (Phases 3–7)
 
-Base URL (local default): `http://localhost:4000`
+Base URL (local default): `http://localhost:4000`  
+WebSocket URL (local default): `ws://localhost:4000/ws?matchId=:id&since=:seq`
 
-All responses use JSON. Error responses follow a single envelope:
-
+Error envelope across all endpoints:
 ```json
 {
   "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Invalid request payload",
-    "details": [{ "field": "email", "message": "Invalid email address" }]
+    "code": "ERROR_CODE",
+    "message": "Human-readable error",
+    "details": []
   }
 }
 ```
 
----
+## REST Endpoints
 
-## Security & Authentication Notes
-- **Password hashing:** `bcrypt` (cost factor configured via `BCRYPT_ROUNDS`, default `12`).
-- **JWT:** HS256-pinned signed Bearer token (`Authorization: Bearer <token>`), TTL via `JWT_EXPIRES_IN`.
-- **Role enforcement:** Roles are `fan` and `admin`. Public signup **rejects** unexpected fields (including `role`, `points`, `badge`) with `400 VALIDATION_ERROR` and additionally hardcodes `role: 'fan'` inside `auth.service.ts`.
-- **Admin bootstrap:** Admins can only be created via CLI script (`npm run seed:admin`).
-- **NoSQL sanitization:** Keys starting with `$`, containing `.`, or prototype-pollution keys are stripped recursively before validation.
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `GET` | `/api/health` | Public | Liveness/readiness (`database`, `websocket`, `gemini`, `demoSimulator`) |
+| `POST` | `/api/auth/signup` | Public | Create `fan` account (`role` self-assignment rejected with `400`). Returns `201 { token, user }` |
+| `POST` | `/api/auth/login` | Public | Authenticate user with `bcrypt`. Returns `200 { token, user }` |
+| `GET` | `/api/auth/me` | Auth | Returns current authenticated `user` DTO |
+| `GET` | `/api/matches` | Public | List matches (optional `?status=&format=`). Includes always-live `demo` match |
+| `GET` | `/api/matches/:id` | Public | Single match detail by `slug` (`demo`, `match-1`) or `ObjectId` |
+| `GET` | `/api/matches/:id/balls?since=:seq&limit=:n` | Public | Return persisted deliveries with `seq > since` in ascending order |
+| `POST` | `/api/matches/:id/simulate` | Admin | Body `{ action: 'start' \| 'stop' \| 'step' \| 'reset' \| 'status', ... }`. Admin-only RBAC enforced on server |
+| `POST` | `/api/matches/:id/predictions` | Auth | Body `{ innings, over, bucket: '0-5' \| '6-10' \| '11+' }`. One per user/over; locks when over starts; exact=10, adjacent=3, other=0 |
+| `GET` | `/api/matches/:id/predictions/me` | Auth | Authenticated user's predictions & next open over |
+| `GET` | `/api/matches/:id/leaderboard` | Public | Ranked prediction points for match (deterministic sort) |
+| `GET` | `/api/leaderboard?timeframe=alltime\|weekly\|monthly` | Public | Global ranked prediction standings |
+| `GET` | `/api/matches/:id/chat?limit=:n` | Public | Recent visible chat messages for match |
+| `POST` | `/api/matches/:id/chat` | Auth | Body `{ text }`. Rate limit: **5 msgs / 10s** (`429`). Moderated before broadcast; blocked returns **`422`** |
+| `POST` | `/api/matches/:id/broadcast` | Admin | Official system broadcast into match chat |
+| `DELETE` | `/api/chat/:messageId` | Admin | Soft-delete message & emit `chat_deleted` over WS |
+| `PATCH` | `/api/admin/users/:id/moderation` | Admin | Mute (`mutedMinutes`) or ban (`isBanned`) user |
+| `POST` | `/api/matches/:id/ask` | Public | Body `{ question }`. Grounded answer strictly from stored DB data; refuses unsupported questions |
 
----
-
-## Endpoints
-
-### `GET /api/health`
-Public liveness/readiness endpoint reporting database state.
-
-- **200 OK** (database connected):
-```json
-{
-  "status": "ok",
-  "uptimeSeconds": 124,
-  "timestamp": "2026-12-25T10:00:00.000Z",
-  "services": {
-    "database": "connected"
-  }
-}
-```
-- **503 Service Unavailable** (database disconnected/degraded): same shape with `"status": "degraded"`.
-
----
-
-### `POST /api/auth/signup`
-Public endpoint creating a new **`fan`** account.
-
-- **Request Body** (strict schema — unknown fields such as `role` are rejected):
-```json
-{
-  "name": "Rahul Verma",
-  "email": "rahul@example.com",
-  "password": "StrongPassword123"
-}
-```
-- **Validation Rules:**
-  - `name`: 2–80 chars, trimmed
-  - `email`: valid email, lowercased & trimmed, unique
-  - `password`: 8–128 chars, must include at least one letter and one digit
-- **201 Created:**
-```json
-{
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "user": {
-    "id": "676b1234abcd5678ef901234",
-    "name": "Rahul Verma",
-    "email": "rahul@example.com",
-    "role": "fan",
-    "avatarUrl": null,
-    "badge": "Novice",
-    "points": 0,
-    "stats": {
-      "totalPredictions": 0,
-      "exactMatches": 0,
-      "adjacentMatches": 0,
-      "accuracyPct": 0
-    },
-    "createdAt": "2026-12-25T10:00:00.000Z"
-  }
-}
-```
-- **Errors:** `400 VALIDATION_ERROR`, `409 EMAIL_EXISTS`, `429 AUTH_RATE_LIMITED`.
-
----
-
-### `POST /api/auth/login`
-Public endpoint verifying email/password and returning a JWT.
-
-- **Request Body:**
-```json
-{
-  "email": "rahul@example.com",
-  "password": "StrongPassword123"
-}
-```
-- **200 OK:** Same `{ token, user }` response shape as signup.
-- **Errors:** `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS` (generic for both missing email and wrong password), `403 ACCOUNT_SUSPENDED`, `429 AUTH_RATE_LIMITED`.
-
----
-
-### `GET /api/matches`
-Public endpoint listing matches stored in MongoDB. Integer `legalBalls` is persisted in the DB and serialized with both `overs` (numeric cricket notation, e.g. `15.2`) and `oversDisplay` (string, e.g. `"15.2"`) for frontend compatibility.
-
-- **Optional Query Parameters:**
-  - `status`: `upcoming | live | innings_break | completed | abandoned`
-  - `format`: `T20 | ODI | TEST`
-- **200 OK:**
-```json
-{
-  "matches": [
-    {
-      "id": "676b1234abcd5678ef901235",
-      "slug": "match-1",
-      "title": "1st T20I • India tour of Australia",
-      "format": "T20",
-      "maxOversPerInnings": 20,
-      "status": "live",
-      "series": "Ind vs Aus T20I Series 2026",
-      "venue": "Melbourne Cricket Ground (MCG), Australia",
-      "team1": { "name": "India", "shortName": "IND", "flag": "🇮🇳", "color": "#008080" },
-      "team2": { "name": "Australia", "shortName": "AUS", "flag": "🇦🇺", "color": "#FFD700" },
-      "toss": "Australia won the toss and elected to field first.",
-      "currentInnings": 2,
-      "lastSeq": 0,
-      "innings1": { "teamName": "India", "score": 184, "wickets": 5, "overs": 20, "oversDisplay": "20", "legalBalls": 120, "runRate": 9.2 },
-      "innings2": { "teamName": "Australia", "score": 142, "wickets": 3, "overs": 15.2, "oversDisplay": "15.2", "legalBalls": 92, "target": 185, "runRate": 9.26, "requiredRunRate": 9.21 },
-      "winProbability": { "team1": 42, "team2": 58 },
-      "summary": "Australia need 43 runs in 28 balls with 7 wickets in hand. Travis Head is batting on 68* alongside Steve Smith.",
-      "aiInsight": "Australia hold a 58% win probability due to Travis Head acceleration and dew setting in at MCG. India need wickets in the next 2 overs to break the partnership.",
-      "updatedAt": "2026-12-25T10:00:00.000Z"
-    }
-  ]
-}
-```
-- **Errors:** `400 VALIDATION_ERROR`.
-
----
-
-## Reserved for Later Phases (Not Yet Implemented)
-- `GET /api/matches/:id/balls?since=:seq`
-- `WS /ws?matchId=:id&since=:seq` (native `ws` server attached to `http.Server` in `src/server.ts`)
-- Simulator scoring, predictions, leaderboard, fan chat, and Gemini AI services.
+## WebSocket Contract (`WS /ws?matchId=:id&since=:seq`)
+- Native `ws` server mounted on `/ws`.
+- On connect: registers client in buffering mode **before** querying MongoDB so live deliveries arriving during replay are never dropped or delivered out of order.
+- Events sent by server:
+  - `connected` `{ matchId, matchSlug, since, latestSeq, serverTime }`
+  - `ball` `{ type: 'ball', seq, replay: true|false, matchId, matchSlug, delivery, match? }`
+  - `replay_complete` `{ matchId, matchSlug, replayedCount, lastSeq }`
+  - `commentary` `{ matchId, matchSlug, seq, text, source: 'gemini' | 'template' }`
+  - `chat` `{ matchId, matchSlug, message }`
+  - `chat_deleted` `{ matchId, matchSlug, messageId }`
+  - `prediction_settled` `{ matchId, matchSlug, innings, over, actualRuns, actualBucket, settledCount }`
+  - `presence` `{ matchId, matchSlug, count }`
+  - `match_reset` `{ matchId, matchSlug, demoCycle, match }`
+  - `error` `{ code, message }`

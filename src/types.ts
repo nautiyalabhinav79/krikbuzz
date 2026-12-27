@@ -17,6 +17,9 @@ export interface Player {
 }
 
 export interface BallEvent {
+  id?: string;
+  seq?: number;
+  innings?: 1 | 2;
   overNumber: number;
   ballNumber: number;
   bowler: string;
@@ -27,6 +30,9 @@ export interface BallEvent {
   isBoundary: boolean;
   isSix: boolean;
   commentary: string;
+  commentarySource?: 'template' | 'gemini';
+  isLegalDelivery?: boolean;
+  extras?: { type: 'none' | 'wide' | 'no_ball' | 'bye' | 'leg_bye'; runs: number };
 }
 
 export interface OverData {
@@ -78,9 +84,11 @@ export interface Innings {
 
 export interface Match {
   id: string;
+  slug?: string;
   title: string;
   format: 'T20' | 'ODI' | 'TEST';
-  status: 'live' | 'upcoming' | 'completed';
+  maxOversPerInnings?: number | null;
+  status: 'live' | 'upcoming' | 'completed' | 'innings_break' | 'abandoned';
   series: string;
   venue: string;
   team1: {
@@ -97,6 +105,9 @@ export interface Match {
   };
   toss: string;
   currentInnings: 1 | 2;
+  lastSeq?: number;
+  simulatorRunning?: boolean;
+  demoCycle?: number;
   innings1: Innings;
   innings2: Innings;
   winProbability: {
@@ -106,6 +117,41 @@ export interface Match {
   summary: string;
   aiInsight: string;
   manOfTheMatch?: string;
+}
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: 'fan' | 'admin';
+  avatarUrl: string | null;
+  badge: string;
+  points: number;
+  stats: {
+    totalPredictions: number;
+    exactMatches: number;
+    adjacentMatches: number;
+    accuracyPct: number;
+  };
+  createdAt: string;
+}
+
+export interface ApiPrediction {
+  id: string;
+  userId: string;
+  userName: string;
+  matchId: string;
+  matchSlug: string;
+  innings: 1 | 2;
+  over: number;
+  bucket: RunBucket;
+  status: 'submitted' | 'settled' | 'void';
+  actualRuns?: number;
+  actualBucket?: RunBucket;
+  resultType?: 'exact' | 'adjacent' | 'incorrect';
+  pointsEarned: number;
+  settledAt?: string;
+  createdAt: string;
 }
 
 export type Prediction = any;
@@ -138,6 +184,7 @@ export interface PredictionHistoryItem {
 
 export interface ChatMessage {
   id: string;
+  userId?: string | null;
   user: string;
   avatar: string;
   badge?: string;
@@ -145,15 +192,18 @@ export interface ChatMessage {
   timestamp: string;
   likes: number;
   isAi?: boolean;
+  type?: 'user' | 'broadcast' | 'ai';
 }
 
 export interface LeaderboardUser {
   rank: number;
+  userId?: string;
   name: string;
   avatar: string;
   points: number;
   accuracy: number;
   correctPredictions: number;
+  totalPredictions?: number;
   badge: string;
   timeframe?: 'weekly' | 'monthly' | 'alltime';
   matchId?: string;
