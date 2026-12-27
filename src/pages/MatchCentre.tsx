@@ -11,6 +11,10 @@ export const MatchCentre: React.FC = () => {
   }, [activeMatch.id, activeMatch.currentInnings]);
 
   const inn = selectedInnings === 1 ? activeMatch.innings1 : activeMatch.innings2;
+  const inningsHighlights =
+    selectedInnings === 1
+      ? activeMatch.inningsSummaries?.innings1
+      : activeMatch.inningsSummaries?.innings2;
 
   return (
     <div className="p-6 space-y-6 overflow-y-auto max-w-full">
@@ -69,6 +73,23 @@ export const MatchCentre: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* G2: AI Innings Summary (3 Highlights) when innings completes */}
+      {inningsHighlights && inningsHighlights.length > 0 && (
+        <div className="bg-gradient-to-r from-[#7057B8]/20 to-[#202126] border border-[#7057B8]/40 rounded-2xl p-5 shadow-xl">
+          <div className="flex items-center space-x-2 mb-3">
+            <Award className="w-4 h-4 text-[#00B8C7]" />
+            <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+              AI Innings {selectedInnings} Summary — Key Highlights
+            </h3>
+          </div>
+          <ul className="space-y-1.5 text-xs text-[#F2F2F4] list-disc list-inside">
+            {inningsHighlights.slice(0, 3).map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Batting Scorecard Table with Extras & Total */}
       <div className="bg-[#202126] border border-[#262830] rounded-2xl p-6 shadow-xl">
@@ -221,9 +242,9 @@ export const MatchCentre: React.FC = () => {
                         #{b.seq}
                       </span>
                     )}
-                    {b.commentarySource === 'gemini' && (
+                    {(b.commentarySource === 'groq' || b.commentarySource === 'gemini') && (
                       <span className="text-[9px] font-bold text-[#00B8C7] bg-[#00B8C7]/15 border border-[#00B8C7]/30 px-1.5 py-0.5 rounded uppercase">
-                        Gemini AI
+                        {b.commentarySource === 'groq' ? 'Groq AI' : 'Gemini AI'}
                       </span>
                     )}
                   </div>

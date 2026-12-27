@@ -27,10 +27,14 @@
    - `CORS_ORIGINS=https://<your-vercel-app>.vercel.app`
    - `SIMULATOR_INTERVAL_MS=2500`
    - `SIMULATOR_AUTO_START=true`
-   - `GEMINI_API_KEY=<your Google AI Studio key>`
-   - `GEMINI_MODEL=gemini-2.5-flash`
+   - `GROQ_API_KEY=<your Groq API key from console.groq.com>`
+   - `GROQ_MODEL=openai/gpt-oss-20b`
+   - `GROQ_MAX_RPM=10`
+   - `GROQ_COMMENTARY_INTERVAL_BALLS=12`
+   - `GROQ_ASK_RATE_LIMIT_MAX=6`
+   - `GROQ_QUOTA_COOLDOWN_MS=60000`
 4. Verify after deploy:
-   - `GET https://<backend-host>/api/health` returns `200` with `database: "connected"`.
+   - `GET https://<backend-host>/api/health` returns `200` with `database: "connected"`, `aiProvider: "groq"`, and `ai: "configured"`.
    - `GET https://<backend-host>/api/matches` includes slug `demo`.
    - `wss://<backend-host>/ws?matchId=demo&since=0` upgrades successfully and sends `connected` + `replay_complete`.
 

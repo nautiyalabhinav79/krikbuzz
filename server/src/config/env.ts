@@ -22,9 +22,26 @@ const envSchema = z.object({
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(15 * 60 * 1000),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(120),
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(15),
+
+  // Primary LLM provider: Groq (backend-only)
+  GROQ_API_KEY: z.string().optional().transform((v) => (v?.trim() ? v.trim() : undefined)),
+  GROQ_MODEL: z.string().default('openai/gpt-oss-20b'),
+  GROQ_BASE_URL: z.string().url().default('https://api.groq.com/openai/v1'),
+  GROQ_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(8000),
+  GROQ_MAX_RPM: z.coerce.number().int().min(1).max(60).default(10),
+  GROQ_COMMENTARY_INTERVAL_BALLS: z.coerce.number().int().min(1).max(120).default(12),
+  GROQ_ASK_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(60).default(6),
+  GROQ_QUOTA_COOLDOWN_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
+
+  // Legacy optional Gemini configuration (not used for primary AI paths)
   GEMINI_API_KEY: z.string().optional().transform((v) => (v?.trim() ? v.trim() : undefined)),
   GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
   GEMINI_TIMEOUT_MS: z.coerce.number().int().min(500).max(30000).default(8000),
+  GEMINI_MAX_RPM: z.coerce.number().int().min(1).max(10).default(10),
+  GEMINI_COMMENTARY_INTERVAL_BALLS: z.coerce.number().int().min(1).max(120).default(12),
+  GEMINI_ASK_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(30).default(6),
+  GEMINI_QUOTA_COOLDOWN_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
+
   SIMULATOR_INTERVAL_MS: z.coerce.number().int().min(200).max(10000).default(2500),
   SIMULATOR_AUTO_START: z
     .enum(['true', 'false'])

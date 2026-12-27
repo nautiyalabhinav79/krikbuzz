@@ -2,12 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { AI_QUESTIONS } from '../data/mockData';
 import { ApiError, matchApi } from '../services/api';
-import { Sparkles, Send, Bot, User, ShieldAlert } from 'lucide-react';
+import { Sparkles, Send, Bot, User, ShieldAlert, Mic, MicOff, Volume2 } from 'lucide-react';
 
 interface AskEntry {
   role: 'ai' | 'user';
   text: string;
-  source?: 'gemini' | 'fallback';
+  source?: 'groq' | 'gemini' | 'fallback';
   refused?: boolean;
 }
 
@@ -21,6 +21,61 @@ export const AskTheMatch: React.FC = () => {
   ]);
   const [inputQuery, setInputQuery] = useState('');
   const [isThinking, setIsThinking] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+
+  const supportsVoice =
+    typeof window !== 'undefined' &&
+    Boolean(
+      (window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition ||
+        (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition,
+    );
+
+  const handleVoiceAsk = () => {
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+      };
+    };
+    const Recognition = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!Recognition || isListening) return;
+    const rec = new Recognition();
+    rec.lang = 'en-IN';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    setIsListening(true);
+    rec.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        setInputQuery(transcript);
+        void handleAsk(transcript);
+      }
+    };
+    rec.onerror = () => setIsListening(false);
+    rec.onend = () => setIsListening(false);
+    rec.start();
+  };
+
+  const speakText = (text: string) => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    }
+  };
 
   useEffect(() => {
     setMessages([
@@ -118,8 +173,19 @@ export const AskTheMatch: React.FC = () => {
                 <span className="text-[10px] font-bold text-[#9699A3] uppercase">{m.role === 'ai' ? 'Krikbuzz Intelligence' : 'You'}</span>
                 {m.source && (
                   <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#17181D] text-[#00B8C7]">
-                    {m.source === 'gemini' ? 'Gemini Grounded' : 'DB Grounded Fallback'}
+                    {m.source === 'groq' ? 'Groq Grounded' : m.source === 'gemini' ? 'Gemini Grounded' : 'DB Grounded Fallback'}
                   </span>
+                )}
+                {m.role === 'ai' && (
+                  <button
+                    type="button"
+                    onClick={() => speakText(m.text)}
+                    title="Read answer aloud"
+                    aria-label="Read answer aloud"
+                    className="p-0.5 text-[#9699A3] hover:text-[#00B8C7] transition-colors"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                  </button>
                 )}
               </div>
               <p className="text-xs text-[#F2F2F4] leading-relaxed">{m.text}</p>
@@ -143,6 +209,17 @@ export const AskTheMatch: React.FC = () => {
           placeholder="Ask about win probability, scores, batters, or bowling figures..."
           className="flex-1 bg-[#17181D] text-xs text-[#F2F2F4] placeholder-[#9699A3] px-4 py-3 rounded-xl border border-[#262830] focus:outline-none focus:border-[#7057B8]"
         />
+        {supportsVoice && (
+          <button
+            type="button"
+            onClick={handleVoiceAsk}
+            title={isListening ? 'Listening...' : 'Voice Ask the Match'}
+            aria-label={isListening ? 'Listening for question' : 'Ask by voice'}
+            className={`p-3 rounded-xl border transition-all ${isListening ? 'bg-[#E72B83]/25 border-[#E72B83] text-[#E72B83] animate-pulse' : 'bg-[#17181D] hover:bg-[#262830] border-[#262830] text-[#00B8C7]'}`}
+          >
+            {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          </button>
+        )}
         <button
           type="submit"
           disabled={isThinking}

@@ -29,7 +29,11 @@ async function bootstrap(): Promise<void> {
       port: env.PORT,
       env: env.NODE_ENV,
       corsOrigins: env.CORS_ORIGINS,
-      geminiConfigured: Boolean(env.GEMINI_API_KEY),
+      aiProvider: 'groq',
+      groqConfigured: Boolean(env.GROQ_API_KEY),
+      groqModel: env.GROQ_MODEL,
+      groqMaxRpm: env.GROQ_MAX_RPM,
+      commentaryIntervalBalls: env.GROQ_COMMENTARY_INTERVAL_BALLS,
     });
 
     if (env.SIMULATOR_AUTO_START) {

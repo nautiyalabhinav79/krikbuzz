@@ -5,7 +5,8 @@ import bcrypt from 'bcrypt';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
 import WebSocket from 'ws';
-import { setGeminiTestRunner } from '../src/ai/geminiClient.js';
+import { resetGroqLimiterForTests, setGroqFetchForTests } from '../src/ai/groqClient.js';
+import { clearAskCacheForTests } from '../src/ai/askMatch.service.js';
 import { createApp } from '../src/app.js';
 import { connectDatabase, disconnectDatabase } from '../src/config/db.js';
 import { resetEnvCacheForTests } from '../src/config/env.js';
@@ -93,7 +94,7 @@ before(async () => {
   process.env.RATE_LIMIT_MAX = '5000';
   process.env.AUTH_RATE_LIMIT_MAX = '500';
   process.env.SIMULATOR_AUTO_START = 'false';
-  delete process.env.GEMINI_API_KEY;
+  delete process.env.GROQ_API_KEY;
   resetEnvCacheForTests();
 
   await connectDatabase(process.env.MONGODB_URI);
@@ -113,8 +114,10 @@ before(async () => {
 beforeEach(async () => {
   stopAllSimulators();
   resetChatRateLimitsForTests();
-  setGeminiTestRunner(null);
-  delete process.env.GEMINI_API_KEY;
+  resetGroqLimiterForTests();
+  clearAskCacheForTests();
+  setGroqFetchForTests(null);
+  delete process.env.GROQ_API_KEY;
   resetEnvCacheForTests();
 
   await Promise.all([
@@ -169,7 +172,7 @@ beforeEach(async () => {
 
 after(async () => {
   stopAllSimulators();
-  setGeminiTestRunner(null);
+  setGroqFetchForTests(null);
   await closeWebSocketServer();
   await new Promise<void>((resolve) => httpServer.close(() => resolve()));
   await disconnectDatabase();
@@ -566,8 +569,8 @@ describe('Phase 6: Predictions, Leaderboard & Fan Chat', () => {
   });
 });
 
-describe('Phase 7: Gemini Commentary, Grounded Ask the Match & Safe Moderation Fallbacks', () => {
-  it('generates async fallback commentary when Gemini is unconfigured without blocking scoring', async () => {
+describe('Phase 7: Groq Commentary, Grounded Ask the Match & Safe Moderation Fallbacks', () => {
+  it('generates async fallback commentary when Groq is unconfigured without blocking scoring', async () => {
     const res = await request(baseUrl)
       .post('/api/matches/demo/simulate')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -582,18 +585,28 @@ describe('Phase 7: Gemini Commentary, Grounded Ask the Match & Safe Moderation F
     assert.equal(comm.status, 'fallback');
   });
 
-  it('uses stubbed Gemini for async commentary and handles Gemini errors/malformed moderation safely', async () => {
-    process.env.GEMINI_API_KEY = 'stub-key-for-unit-test-only';
+  it('uses mocked Groq for async commentary and handles Groq errors/malformed moderation safely', async () => {
+    process.env.GROQ_API_KEY = 'stub-groq-key-for-unit-test';
     resetEnvCacheForTests();
 
     const ws = await connectWs('/ws?matchId=demo&since=0');
     await waitForMessage(ws.messages, (m) => m.type === 'replay_complete');
 
-    setGeminiTestRunner(async (opts) => {
-      if (opts.jsonMode) {
-        return { text: 'NOT VALID JSON {{{', model: 'stub' };
+    setGroqFetchForTests(async (_url, init) => {
+      const parsed = JSON.parse(String(init.body)) as { response_format?: { type: string } };
+      if (parsed.response_format?.type === 'json_object') {
+        return new Response(
+          JSON.stringify({ model: 'openai/gpt-oss-20b', choices: [{ message: { content: 'NOT VALID JSON {{{' } }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
       }
-      return { text: 'Rohit hammers a towering six deep over mid-wicket!', model: 'stub' };
+      return new Response(
+        JSON.stringify({
+          model: 'openai/gpt-oss-20b',
+          choices: [{ message: { content: 'Rohit hammers a towering six deep over mid-wicket!' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
     });
 
     const step = await request(baseUrl)
@@ -603,7 +616,7 @@ describe('Phase 7: Gemini Commentary, Grounded Ask the Match & Safe Moderation F
     assert.equal(step.status, 201);
 
     const commMsg = await waitForMessage(ws.messages, (m) => m.type === 'commentary' && m.seq === 1);
-    assert.equal(commMsg.source, 'gemini');
+    assert.equal(commMsg.source, 'groq');
     assert.equal(commMsg.text, 'Rohit hammers a towering six deep over mid-wicket!');
 
     // Malformed moderation JSON fails safely (falls back to local filter; friendly message allowed)
@@ -613,11 +626,20 @@ describe('Phase 7: Gemini Commentary, Grounded Ask the Match & Safe Moderation F
       .send({ text: 'Awesome six by Rohit!' });
     assert.equal(chatRes.status, 201);
 
-    // Structured Gemini moderation block returns 422
-    setGeminiTestRunner(async () => ({
-      text: JSON.stringify({ allowed: false, category: 'harassment', reason: 'Targeted insult detected.' }),
-      model: 'stub',
-    }));
+    // Structured Groq moderation block returns 422
+    setGroqFetchForTests(async () =>
+      new Response(
+        JSON.stringify({
+          model: 'openai/gpt-oss-20b',
+          choices: [{
+            message: {
+              content: JSON.stringify({ allowed: false, category: 'harassment', reason: 'Targeted insult detected.' }),
+            },
+          }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
     const blockedByAi = await request(baseUrl)
       .post('/api/matches/demo/chat')
       .set('Authorization', `Bearer ${fan1Token}`)
@@ -628,7 +650,7 @@ describe('Phase 7: Gemini Commentary, Grounded Ask the Match & Safe Moderation F
     ws.ws.close();
   });
 
-  it('refuses unsupported questions in Ask the Match and handles Gemini outage gracefully', async () => {
+  it('refuses unsupported questions in Ask the Match and handles Groq outage gracefully', async () => {
     await request(baseUrl)
       .post('/api/matches/demo/simulate')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -640,14 +662,14 @@ describe('Phase 7: Gemini Commentary, Grounded Ask the Match & Safe Moderation F
       .send({ question: 'What is the current weather temperature and ball speed km/h?' });
     assert.equal(weather.status, 200);
     assert.equal(weather.body.refused, true);
-    assert.match(weather.body.answer, /cannot determine/i);
+    assert.match(weather.body.answer, /cannot verify/i);
 
-    // Gemini outage -> falls back to grounded DB stats instead of 500
-    process.env.GEMINI_API_KEY = 'stub-key-for-unit-test-only';
+    // Groq outage -> falls back to grounded DB stats instead of 500
+    process.env.GROQ_API_KEY = 'stub-groq-key-for-unit-test';
     resetEnvCacheForTests();
-    setGeminiTestRunner(async () => {
-      throw new Error('503 Service Unavailable');
-    });
+    setGroqFetchForTests(async () =>
+      new Response(JSON.stringify({ error: { message: 'Service Unavailable' } }), { status: 503 }),
+    );
 
     const scoreQ = await request(baseUrl)
       .post('/api/matches/demo/ask')

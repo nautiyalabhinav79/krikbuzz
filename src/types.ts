@@ -30,7 +30,7 @@ export interface BallEvent {
   isBoundary: boolean;
   isSix: boolean;
   commentary: string;
-  commentarySource?: 'template' | 'gemini';
+  commentarySource?: 'template' | 'groq' | 'gemini';
   isLegalDelivery?: boolean;
   extras?: { type: 'none' | 'wide' | 'no_ball' | 'bye' | 'leg_bye'; runs: number };
 }
@@ -116,6 +116,10 @@ export interface Match {
   };
   summary: string;
   aiInsight: string;
+  inningsSummaries?: {
+    innings1?: string[];
+    innings2?: string[];
+  };
   manOfTheMatch?: string;
 }
 

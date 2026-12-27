@@ -11,7 +11,10 @@ import {
   Radio
 } from 'lucide-react';
 
+import { useApp } from '../context/AppContext';
+
 export const Sidebar: React.FC = () => {
+  const { user } = useApp();
   const navItems = [
     { path: '/', label: 'Dashboard', icon: LayoutDashboard },
     { path: '/match-centre', label: 'Match Centre', icon: Tv },
@@ -49,6 +52,7 @@ export const Sidebar: React.FC = () => {
                 }
               `}
               title={item.label}
+              aria-label={item.label}
             >
               <Icon className="w-5 h-5 transition-transform group-hover:scale-110" />
               <span className="text-[10px] mt-1 tracking-tight text-center leading-tight">
@@ -61,14 +65,21 @@ export const Sidebar: React.FC = () => {
 
       {/* Footer User Avatar */}
       <div className="mt-auto pt-4 border-t border-[#262830] flex flex-col items-center">
-        <div className="w-10 h-10 rounded-full ring-2 ring-[#7057B8] overflow-hidden bg-[#262830]">
-          <img 
-            src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100" 
-            alt="User profile" 
-            className="w-full h-full object-cover"
-          />
+        <div
+          className="w-10 h-10 rounded-full ring-2 ring-[#7057B8] overflow-hidden bg-[#262830] flex items-center justify-center text-xs font-black text-white"
+          title={user ? `${user.name} (${user.role})` : 'Guest Fan'}
+        >
+          {user?.avatarUrl ? (
+            <img
+              src={user.avatarUrl}
+              alt={user.name}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <span>{user ? user.name.slice(0, 2).toUpperCase() : 'GF'}</span>
+          )}
         </div>
-        <span className="w-2 h-2 rounded-full bg-emerald-500 -mt-1 ring-2 ring-[#17181D]" />
+        <span className={`w-2 h-2 rounded-full -mt-1 ring-2 ring-[#17181D] ${user ? 'bg-emerald-500' : 'bg-[#9699A3]'}`} />
       </div>
     </aside>
   );

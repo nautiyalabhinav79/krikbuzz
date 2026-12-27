@@ -32,3 +32,19 @@ export function createAuthRateLimiter() {
     },
   });
 }
+
+export function createAskRateLimiter() {
+  const env = getEnv();
+  return rateLimit({
+    windowMs: 60_000,
+    max: env.GROQ_ASK_RATE_LIMIT_MAX,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: {
+      error: {
+        code: 'ASK_RATE_LIMITED',
+        message: 'Too many Ask Match questions. Please wait a minute before trying again.',
+      },
+    },
+  });
+}

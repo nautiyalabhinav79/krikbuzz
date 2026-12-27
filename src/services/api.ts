@@ -116,7 +116,7 @@ export function mapDeliveryToBallEvent(d: {
   isBoundary: boolean;
   isSix: boolean;
   commentary: string;
-  commentarySource?: 'template' | 'gemini';
+  commentarySource?: 'template' | 'groq' | 'gemini';
 }): BallEvent {
   return {
     id: d.id,
@@ -196,7 +196,7 @@ export const matchApi = {
       answer: string;
       grounded: boolean;
       refused: boolean;
-      source: 'gemini' | 'fallback';
+      source: 'groq' | 'gemini' | 'fallback';
       matchSlug: string;
       seq: number;
     }>(`/api/matches/${encodeURIComponent(idOrSlug)}/ask`, {

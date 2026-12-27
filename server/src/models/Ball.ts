@@ -54,7 +54,7 @@ export interface IBall extends Document {
   isSix: boolean;
   wicket: IBallWicket;
   commentary: string;
-  commentarySource: 'template' | 'gemini';
+  commentarySource: 'template' | 'groq' | 'gemini';
   snapshotAfter: IBallSnapshot;
   idempotencyKey?: string;
   recordedBy?: mongoose.Types.ObjectId;
@@ -95,7 +95,7 @@ const ballSchema = new Schema<IBall>(
       fielder: { type: String },
     },
     commentary: { type: String, required: true, trim: true },
-    commentarySource: { type: String, enum: ['template', 'gemini'], default: 'template' },
+    commentarySource: { type: String, enum: ['template', 'groq', 'gemini'], default: 'template' },
     snapshotAfter: {
       score: { type: Number, required: true, min: 0 },
       wickets: { type: Number, required: true, min: 0, max: 10 },
@@ -151,7 +151,7 @@ export interface BallDTO {
   isWicket: boolean;
   wicket: IBallWicket;
   commentary: string;
-  commentarySource: 'template' | 'gemini';
+  commentarySource: 'template' | 'groq' | 'gemini';
   snapshotAfter: IBallSnapshot;
   timestamp: string;
 }
